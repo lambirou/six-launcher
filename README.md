@@ -15,14 +15,27 @@
   <a href="#contributing">Contribute</a>
 </p>
 
-SixLauncher 3 brings **LARP AMD, LarpCity, Vodka and Vodka RDNA** together. Compare graphics profiles, install engine builds side by side and switch back to a working setup without rebuilding your configuration.
+SixLauncher brings **LARP AMD, LarpCity, Vodka and Vodka RDNA** together. Compare graphics profiles, install engine builds side by side and switch back to a working setup without rebuilding your configuration.
+
+![SixLauncher home screen with engine selection, active profile and launch controls](docs/screenshots/wpf-home.png)
+
+*SixLauncher 2 for Windows (WPF) · Home screen with the game title blurred.*
+
+| Profiles | Graphics settings |
+| --- | --- |
+| [![Duplicate an existing Windows profile](docs/screenshots/wpf-profiles.png)](docs/screenshots/wpf-profiles.png) | [![Adjust console and display settings on Windows](docs/screenshots/wpf-settings.png)](docs/screenshots/wpf-settings.png) |
+
+<details>
+<summary>Preview SixLauncher 3 · Windows, macOS and Linux (Avalonia)</summary>
 
 ![SixLauncher home screen with engine selection, active profile and launch controls](docs/screenshots/home.png)
+
+</details>
 
 > [!IMPORTANT]
 > **Game launch is available on Windows only.** On macOS and Linux you can manage profiles, switch builds and check Windows packages for missing files. SixLauncher bundles .NET and Avalonia. Supply your own engine packages and game files.
 
-## Download
+## Download SixLauncher 3
 
 Choose the archive ending in the suffix below from [GitHub Releases](https://github.com/lambirou/six-launcher/releases). Extract the entire archive before opening the app.
 
@@ -48,6 +61,8 @@ The interface is in French. The labels below match the buttons in the app.
 If the game closes immediately, open the latest entry in **Historique** (History) and check the engine logs. “Démarré” means Windows started the process. It does not confirm that the game finished loading.
 
 ## Try new settings without losing your baseline
+
+The screenshots below show the version 3 interface (Avalonia).
 
 | Profiles | Graphics settings |
 | --- | --- |
