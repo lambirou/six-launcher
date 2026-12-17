@@ -2,6 +2,8 @@
 
 ## Project Structure
 
+Keep the repository free of game titles and their abbreviations, including in code, documentation, examples, paths, screenshots, and commit messages. Use generic labels and check screenshots before committing.
+
 Avalonia is the desktop interface distributed on Windows, macOS, and Linux. Keep its framework-specific code in `src/Avalonia/`, engine and data logic in `src/Core/`, and shared pages and actions in `src/UI/`.
 
 Store icons, images, and fonts in `src/Assets/`. Register new embedded Avalonia assets in `SixLauncher.csproj`. Keep local engine packages in `apps/` and personal state in `data/`. Never commit these files or game binaries.

@@ -154,6 +154,8 @@ internal sealed partial class Launcher
         Require(Grid.GetRow(help) == (compact ? 1 : 0) && Grid.GetColumn(help) == expectedHelpColumn &&
             Grid.GetColumn(main) == expectedMainColumn,
             "Aide mal positionnée à " + width);
+        Require(title.Text == PageName(page).ToUpperInvariant(),
+            "Le titre doit reprendre le nom localisé de la page " + PageName(page));
         Require(heading.Children[0].Bounds.Width > 20 && heading.Children[0].Bounds.Height > 10,
             "Titre de page masqué sur " + PageName(page));
         Require(help.IsVisible == (compact || page != 0) && context.IsVisible == (!compact && page != 0),
