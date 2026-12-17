@@ -12,8 +12,6 @@ namespace SixLauncher;
 
 internal sealed partial class Launcher
 {
-    private static readonly string[] Pages =
-        ["Accueil", "Profils", "Réglages", "Matériel", "Moteurs", "Diagnostic", "Historique", "Sauvegardes"];
     private static readonly IBrush Background = Brush.Parse("#24152E");
     private static readonly IBrush Accent = Brush.Parse("#FFA9D9");
     private static readonly IBrush Muted = Brush.Parse("#F6E3F3");
@@ -37,7 +35,8 @@ internal sealed partial class Launcher
     private readonly List<RowFace> faces = [];
 
     private readonly WrapPanel navigation = new() { Orientation = Orientation.Horizontal };
-    private readonly ComboBox compactNavigation = new() { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = Pages };
+    private readonly ComboBox compactNavigation = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly string[] pageNames = new string[PageKeys.Length];
     private readonly WrapPanel tabs = new();
     private readonly WrapPanel actions = new();
     private readonly StackPanel rows = new();
@@ -84,6 +83,7 @@ internal sealed partial class Launcher
 
         var directory = dataDirectory ?? DataDirectory();
         store = new SprintStore(directory);
+        Localization.Use(State.Language);
         catalog = new EngineCatalog(LarpPackage.FindRoot(directory), store);
 
         var divider = new Border
@@ -101,12 +101,13 @@ internal sealed partial class Launcher
             Child = new ScrollViewer { Content = helpStack, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
         };
         rowScroll = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        gpu = ActionButton("▣   " + card.Name + "    ⌄", () => Go(3));
+        gpu = ActionButton("▣   " + HardwareDisplay(card.Name) + "    ⌄", () => Go(3));
         gpu.FontFamily = View.FontFamily;
         gpu.FontWeight = FontWeight.SemiBold;
         gpu.MaxWidth = 720;
         secondary = ActionButton("", () => Go(page == 0 ? 5 : 0));
         Compose();
+        ApplyLanguage();
         compactNavigation.SelectionChanged += (_, _) =>
         {
             if (!updatingNavigation && compactNavigation.SelectedIndex >= 0)
@@ -117,6 +118,7 @@ internal sealed partial class Launcher
         SetLayout(View.Width, View.Height);
         LoadEngine();
         Render();
+        RecoverSaveJournal();
         StartController();
     }
 
@@ -215,27 +217,30 @@ internal sealed partial class Launcher
             DrawEntry(i);
         Highlight(Math.Clamp(selected, 0, Math.Max(0, entries.Count - 1)));
         bool ready = checks.All(c => c.Ok);
-        Avalonia.Automation.AutomationProperties.SetName(play, LaunchSupported && !ready ? "Diagnostic" : "Jouer");
+        Avalonia.Automation.AutomationProperties.SetName(play, LaunchSupported && !ready ? Localization.T("action.diagnostic") : Localization.T("action.play"));
         play.Content = new Viewbox
         {
             StretchDirection = StretchDirection.DownOnly,
-            Child = new TextBlock { Text = LaunchSupported && !ready ? "DIAGNOSTIC" : "▶  JOUER" }
+            Child = new TextBlock { Text = LaunchSupported && !ready ? Localization.T("action.diagnostic").ToUpperInvariant()
+                : "▶  " + Localization.T("action.play").ToUpperInvariant() }
         };
-        secondary.Content = page == 0 ? "VÉRIFIER" : "ACCUEIL";
+        secondary.Content = (page == 0 ? Localization.T("action.verify") : Localization.T("action.home")).ToUpperInvariant();
         signal.Text = ready ? "✓" : "!";
-        summary.Text = $"{EngineLabel}    ·    {profile.Name}    ·    {checks.Count(c => c.Ok)}/{checks.Count} contrôles réussis";
+        summary.Text = Localization.Format("status.summary", EngineLabel, profile.Name, checks.Count(c => c.Ok), checks.Count);
         play.IsEnabled = LaunchSupported;
-        status.Text = !LaunchSupported ? $"Lancement de {EngineCatalog.Names[Engine]} à valider sur ce système."
-            : ready ? "Prêt à jouer" : "Des éléments sont à vérifier";
+        status.Text = !LaunchSupported ? Localization.Format("status.launchUnsupported", EngineCatalog.Names[Engine])
+            : ready ? Localization.T("status.ready") : Localization.T("status.issues");
     }
 
     private void DrawEntry(int index)
     {
         Entry row = entries[index];
-        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        bool rtl = Localization.IsRightToLeft;
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions(rtl ? "Auto,*" : "*,Auto"),
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
         var label = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions(Compact ? "*" : "*,Auto"),
+            ColumnDefinitions = new ColumnDefinitions(Compact ? "*" : (rtl ? "Auto,*" : "*,Auto")),
             RowDefinitions = new RowDefinitions(Compact ? "Auto,Auto" : "Auto"),
             ColumnSpacing = 12
         };
@@ -251,8 +256,9 @@ internal sealed partial class Launcher
             text.TextWrapping = Compact ? TextWrapping.Wrap : TextWrapping.NoWrap;
             label.Children.Add(text);
         }
+        Grid.SetColumn(name, !Compact && rtl ? 1 : 0);
         Grid.SetRow(value, Compact ? 1 : 0);
-        Grid.SetColumn(value, Compact ? 0 : 1);
+        Grid.SetColumn(value, Compact ? 0 : (rtl ? 0 : 1));
         var select = ActionButton("", () =>
         {
             Highlight(index);
@@ -269,9 +275,10 @@ internal sealed partial class Launcher
         select.Padding = Compact ? new Thickness(8, 6) : new Thickness(16, 0, 12, 0);
         Avalonia.Automation.AutomationProperties.SetName(select, row.Title + " " + row.Value);
         select.GotFocus += (_, _) => Highlight(index);
+        Grid.SetColumn(select, rtl ? 1 : 0);
         content.Children.Add(select);
         var tail = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(tail, 1);
+        Grid.SetColumn(tail, rtl ? 0 : 1);
         content.Children.Add(tail);
         if (row.Change != null)
         {
@@ -284,7 +291,8 @@ internal sealed partial class Launcher
                 });
             foreach (int direction in new[] { -1, 1 })
             {
-                var arrow = ActionButton(direction < 0 ? "‹" : "›", () => Adjust(index, direction));
+                string glyph = direction < 0 ? (rtl ? "›" : "‹") : (rtl ? "‹" : "›");
+                var arrow = ActionButton(glyph, () => Adjust(index, direction));
                 arrow.FontFamily = View.FontFamily;
                 arrow.FontSize = Compact ? 25 : 32;
                 arrow.FontWeight = FontWeight.Normal;
@@ -292,13 +300,13 @@ internal sealed partial class Launcher
                 arrow.Height = Compact ? 40 : 52;
                 arrow.Margin = default;
                 arrow.IsEnabled = row.Count > 1;
-                Avalonia.Automation.AutomationProperties.SetName(arrow, row.Title + (direction < 0 ? " précédent" : " suivant"));
+                Avalonia.Automation.AutomationProperties.SetName(arrow, Localization.Format(direction < 0 ? "row.previous" : "row.next", row.Title));
                 tail.Children.Add(arrow);
             }
         }
         else if (row.Activate != null)
         {
-            value.Text += "   ›";
+            value.Text += rtl ? "   ‹" : "   ›";
         }
         var face = new Border
         {
@@ -353,13 +361,36 @@ internal sealed partial class Launcher
 
     private void Go(int index)
     {
-        page = (index + Pages.Length) % Pages.Length;
+        page = (index + PageCount) % PageCount;
+        settingSearch = "";
         selected = page == 4 ? Engine : 0;
         group = 0;
         Note("");
         Inspect();
         Render();
         rowScroll.Offset = default;
+    }
+
+    private void ApplyLanguage()
+    {
+        View.Title = Localization.T("app.title", "SixLauncher");
+        View.FlowDirection = Localization.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        Display(brand);
+        Display(title);
+        Display(helpTitle);
+        play.FontFamily = DisplayFont;
+        secondary.FontFamily = DisplayFont;
+        gpu.Content = "▣   " + HardwareDisplay(card.Name) + "    ⌄";
+        for (int i = 0; i < pageNames.Length; i++) pageNames[i] = PageName(i);
+        updatingNavigation = true;
+        compactNavigation.ItemsSource = pageNames;
+        compactNavigation.SelectedIndex = page;
+        updatingNavigation = false;
+        if (minimizeButton != null) Describe(minimizeButton, Localization.T("window.minimize"));
+        if (maximizeButton != null) Describe(maximizeButton, View.WindowState == WindowState.Maximized
+            ? Localization.T("window.restore") : Localization.T("window.maximize"));
+        if (closeButton != null) Describe(closeButton, Localization.T("window.close"));
+        ApplyDirectionLayout();
     }
 
     private void ChangeGroup(int index)

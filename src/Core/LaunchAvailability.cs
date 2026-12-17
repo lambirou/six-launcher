@@ -14,7 +14,7 @@ namespace SixLauncher
         public static void RequireWindows()
         {
             if (Path.DirectorySeparatorChar != '\\')
-                throw new PlatformNotSupportedException("Ce moteur n’a pas encore été validé sur ce système.");
+                throw new PlatformNotSupportedException(Localization.T("error.platformUnsupported"));
         }
     }
 }

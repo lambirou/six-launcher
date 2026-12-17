@@ -29,5 +29,8 @@ $xaml = Join-Path (Join-Path $source 'WPF') 'Launcher.xaml'
 $assets = Join-Path $source 'Assets'
 $icon = Join-Path $assets 'SixLauncher.ico'
 $resources = @('Home.png','Menu.png','SixLauncher.ico') | ForEach-Object { "/resource:$(Join-Path $assets $_),$_" }
+$resources += Get-ChildItem -LiteralPath (Join-Path $source 'Locales') -Filter '*.json' -File | ForEach-Object {
+    "/resource:$($_.FullName),SixLauncher.Locales.$($_.Name)"
+}
 & $compiler /nologo /define:NETFRAMEWORK "/win32icon:$icon" $resources /target:winexe /platform:x64 /codepage:65001 /optimize+ /warnaserror+ "/out:$target" "/resource:$xaml,Launcher.xaml" $references $inputs
 exit $LASTEXITCODE

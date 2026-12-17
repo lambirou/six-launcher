@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 #if NETFRAMEWORK
 using System.Windows;
 #else
@@ -13,7 +14,49 @@ namespace SixLauncher
 {
     internal sealed partial class Launcher
     {
+        private static readonly string[] PageKeys =
+            { "page.home", "page.profiles", "page.settings", "page.hardware", "page.engines", "page.diagnostics", "page.history", "page.backups" };
+        private static int PageCount { get { return PageKeys.Length; } }
+        private static string PageName(int index) { return Localization.T(PageKeys[index]); }
         private bool LaunchSupported { get { return LaunchAvailability.IsSupported(Engine); } }
+        private string HardwareDisplay(string value)
+        {
+            if (value == null) return "";
+            return value.Replace("Carte graphique non détectée", Localization.T("hardware.notDetected"))
+                .Replace("Écran inconnu", Localization.T("hardware.screenUnknown"))
+                .Replace(" Go", " " + Localization.T("unit.gb"));
+        }
+        private string RunResultLabel(string value)
+        {
+            if (value == "blocked" || value == "Bloqué") return Localization.T("history.result.blocked");
+            if (value == "started" || value == "Démarré") return Localization.T("history.result.started");
+            if (value == "failed" || value == "Échec") return Localization.T("history.result.failed");
+            return value;
+        }
+        private void LanguageRow()
+        {
+            string[] codes = Localization.PreferenceCodes;
+            string current = Localization.PreferenceCode(State.Language);
+            int index = Array.IndexOf(codes, current);
+            if (index < 0) index = 0;
+            Cycle(Localization.T("language.label"), Localization.LanguageLabel(State.Language), Localization.T("language.help"),
+                index, codes.Length, direction => ChangeLanguage(direction));
+        }
+        private void ChangeLanguage(int direction)
+        {
+            string[] codes = Localization.PreferenceCodes;
+            string current = Localization.PreferenceCode(State.Language);
+            int index = Array.IndexOf(codes, current);
+            if (index < 0) index = 0;
+            SetLanguage(codes[(index + direction + codes.Length) % codes.Length]);
+        }
+        private void SetLanguage(string preference)
+        {
+            State.Language = Localization.PreferenceCode(preference);
+            Localization.Use(State.Language);
+            store.Save();
+            ApplyLanguage();
+        }
         private string Unique(string name)
         {
             string candidate=name; int n=2;
@@ -49,9 +92,13 @@ namespace SixLauncher
             package=catalog.Get(Engine,catalog.Active(Engine));
             if(!Profiles.Any())
             {
-                var original=FromDisk("Actuel");
+                var original=FromDisk(Localization.T("profile.default.current"));
                 State.Profiles.Add(original);
-                var names=new[]{"Équilibre","Fluidité","Détails"};
+                var names=new[]{
+                    Localization.T("profile.default.balanced"),
+                    Localization.T("profile.default.smooth"),
+                    Localization.T("profile.default.details")
+                };
                 for(int i=0;i<names.Length;i++)
                 {
                     var p=original.Copy(names[i]);Recommend(p,i);State.Profiles.Add(p);
@@ -84,7 +131,7 @@ namespace SixLauncher
                 !File.Exists(Path.Combine(package.Root,"bin","fsr","amd_fidelityfx_framegeneration_dx12.dll")))
             {
                 checks[2].Ok=false;
-                checks[2].Info="Génération FSR indisponible. Vérifie la bibliothèque amd_fidelityfx_framegeneration_dx12.dll.";
+                checks[2].Info=Localization.T("error.fsrGenerationUnavailable");
             }
         }
         private string Get(string key)
@@ -93,18 +140,20 @@ namespace SixLauncher
         }
         private void EnsureClosed()
         {
-            if(package.IsRunning())throw new InvalidOperationException("Ferme le jeu avant de continuer.");
+            if(package.IsRunning())throw new InvalidOperationException(Localization.T("error.closeGameFirst"));
         }
         private void ApplyProfile()
         {
             var data=package.Read();
             var changes=new Dictionary<string,string>();
-            foreach(var s in Sections().Values.SelectMany(list=>list))
+            foreach(var s in Sections().SelectMany(section=>section.Settings))
             {
+                if(!SettingCatalog.IsAvailable(s,Engine,package))continue;
                 string key=s.Key,value;
                 if(!profile.Values.TryGetValue(key,out value)||data.Values[key]==value)continue;
                 if(value==null||value.IndexOfAny(new[]{'\r','\n','\0'})>=0||
-                    !s.Choices.Any(pair=>pair.Key==value))throw new InvalidDataException("Valeur incompatible pour "+s.Label+" : "+value);
+                    (!s.FreeText&&!s.AllowCustom&&!s.Choices.Any(pair=>String.Equals(pair.Key,value,StringComparison.OrdinalIgnoreCase))))
+                    throw new InvalidDataException(Localization.Format("error.invalidValue",s.Label,value));
                 changes[key]=value;
             }
             var keys=package.ReadBindings(MenuSettings.BindingKeys);
@@ -120,8 +169,8 @@ namespace SixLauncher
         private void Apply()
         {
             EnsureClosed();Inspect();
-            if(!checks.All(c=>c.Ok)){Go(5);Note("Vérifie les éléments signalés.");return;}
-            store.Save();ApplyProfile();Note("Réglages appliqués au moteur.");
+            if(!checks.All(c=>c.Ok)){Go(5);Note(Localization.T("note.checkIssues"));return;}
+            store.Save();ApplyProfile();Note(Localization.T("note.settingsApplied"));
         }
         private void Play()
         {
@@ -130,22 +179,40 @@ namespace SixLauncher
             var item=new RunRecord{Engine=EngineLabel,Profile=profile.Name,Folder=package.Root};
             if(!checks.All(c=>c.Ok))
             {
-                item.Result="Bloqué";item.Detail=String.Join("\n",checks.Where(c=>!c.Ok).Select(c=>c.Info));
+                item.Result="blocked";item.Detail=String.Join("\n",checks.Where(c=>!c.Ok).Select(c=>c.Info));
                 Go(5);Highlight(checks.FindIndex(c=>!c.Ok));store.Record(item);return;
             }
             try
             {
                 store.Save();ApplyProfile();
-                using(var process=package.StartProfile(Get("profile")))
+                SaveFingerprintSnapshot saveBefore=null;
+                if(State.AutoArchiveSaves)
                 {
-                    if(process==null)throw new IOException("Le moteur n’a pas démarré.");
-                    item.Result="Démarré";
-                    item.Detail="PID "+process.Id+" · Series "+Get("profile").ToUpperInvariant()+" · "+Get("rate")+" i/s\n"+State.Game;
+                    saveBefore=SaveRepository.Capture(Engine,package);
+                    new SaveManager(store.Root).WritePendingAutoArchive(saveBefore);
                 }
+                var process=package.StartProfile(Get("profile"));
+                if(process==null)throw new IOException(Localization.T("error.engineNotStarted"));
+                item.Result="started";
+                item.Detail=Localization.Format("history.detail.started",process.Id,Get("profile").ToUpperInvariant(),Get("rate"),State.Game);
+                if(State.AutoArchiveSaves)
+                {
+                    var archivePackage=package;int archiveEngine=Engine;string appRoot=store.Root;
+                    Task.Run(()=>{
+                        try
+                        {
+                            process.WaitForExit();
+                            new SaveManager(appRoot).ArchiveAfterExit(saveBefore,archiveEngine,archivePackage);
+                        }
+                        catch(Exception){}
+                        finally{process.Dispose();}
+                    });
+                }
+                else process.Dispose();
             }
             catch(Exception error)
             {
-                item.Result="Échec";item.Detail=error.Message;store.Record(item);throw;
+                item.Result="failed";item.Detail=error.Message;store.Record(item);throw;
             }
             store.Record(item);
             View.WindowState=WindowState.Minimized;
@@ -156,10 +223,10 @@ namespace SixLauncher
             if(id==catalog.Active(i))return;
             var next=catalog.Get(i,id);
             if(id!=""&&EngineCatalog.Inspect(i,next,null,false).Skip(1).Any(c=>!c.Ok))
-                throw new InvalidDataException("Version incomplète. Vérifie le dossier "+next.Root);
+                throw new InvalidDataException(Localization.Format("error.incompleteVersion",next.Root));
             State.Builds[EngineCatalog.Names[i]]=id;
             if(i==Engine)LoadEngine();
-            store.Save();Note(EngineCatalog.Names[i]+" · "+EngineCatalog.VersionOf(next)+" sélectionné.");
+            store.Save();Note(Localization.Format("note.versionSelected",EngineCatalog.Names[i],EngineCatalog.VersionOf(next)));
         }
     }
 }

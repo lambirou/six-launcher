@@ -30,11 +30,11 @@ namespace SixLauncher
             { "resolution", "default" }, { "borderless", "off" },
             { "upscaler", "auto" }, { "upscaler_mode", "balanced" }, { "upscaler_sharpening", "off" },
             { "texture_detail", "full" }, { "motion_blur", "default" }, { "first_person", "off" },
-            { "language", "default" }
+            { "language", "default" }, { "hdr", "off" }, { "hdr_paper_white", "default" }
         };
         private static readonly Dictionary<string, string> OptionDefaults = new Dictionary<string, string>
         {
-            { "prompts", "auto" }, { "bindings_only", "off" }, { "pipeline_wait", "full" },
+            { "stream_budget", "default" }, { "prompts", "auto" }, { "bindings_only", "off" }, { "pipeline_wait", "full" },
             { "pipeline_hold", "all" }, { "cpu_cores", "fast" }, { "fg_proxy", "on" },
             { "fg_hudless", "on" }, { "game_taa", "keep" }, { "gpu_debug", "on" },
             { "heap_first_lane", "default" }, { "fsr_fg_version", "default" },
@@ -45,11 +45,20 @@ namespace SixLauncher
             { "fg_proxy", "off" }, { "fg_hudless", "off" }, { "game_taa", "auto" },
             { "compile_threads", "default" }
         };
+        private static readonly Dictionary<string, string> LauncherDefaults = new Dictionary<string, string>
+        {
+            { "hdr", "off" }, { "hdr_paper_white", "default" }, { "perf_overlay", "off" },
+            { "defer_lists", "on" }, { "list_priority", "above" }, { "unpack_threads", "default" }
+        };
         private static readonly HashSet<string> BindingControls = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "MoveUp", "MoveDown", "MoveLeft", "MoveRight", "RT", "LT", "A", "B", "X", "Y",
             "LB", "RB", "LS", "RS", "Menu", "View", "DpadUp", "DpadDown", "DpadLeft", "DpadRight",
             "LookUp", "LookDown", "LookLeft", "LookRight"
+        };
+        private static readonly HashSet<string> NativeAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "frame_rate", "darner_mouse", "xess_fg", "frame_generation", "frame_generator", "antilag2", "reflex"
         };
         private static readonly Regex BindingKey = new Regex(
             @"\A(?:[A-Za-z0-9]|Space|Enter|Esc|Tab|Shift|Ctrl|Alt|Backspace|Up|Down|Left|Right|Mouse[1-5])\z",
@@ -95,7 +104,7 @@ namespace SixLauncher
             string folder = file.FirstLine();
             if (folder.Length == 0) folder = "larp-amd";
             if (folder == "." || folder == ".." || folder.IndexOfAny(EngineCatalog.InvalidPortableNameChars) >= 0)
-                throw new InvalidDataException("Indique le nom d’un sous-dossier de apps dans six-launcher.ini.");
+                throw new InvalidDataException(Localization.T("error.invalidAppsFolder"));
             return Path.GetFullPath(Path.Combine(rootDirectory, "apps", folder));
         }
 
@@ -158,6 +167,18 @@ namespace SixLauncher
                 values[setting.Key] = setting.Key == "language"
                     ? picture.RawValue(setting.Key) ?? setting.Value
                     : picture.Value(setting.Key, setting.Value);
+            if (!IsLarpCity)
+            {
+                var launcher = ConfigFile.Read(At("launcher.ini"));
+                foreach (var setting in LauncherDefaults)
+                {
+                    string fallback = setting.Value;
+                    if ((setting.Key == "hdr" || setting.Key == "hdr_paper_white") && picture.RawValue(setting.Key) != null)
+                        fallback = values[setting.Key];
+                    values[setting.Key] = launcher.RawValue(setting.Key) != null
+                        ? launcher.LiteralValue(setting.Key, fallback) : fallback;
+                }
+            }
 
             bool legacy = Version() == "4.5.1";
             bool newDefaults = UsesNewDefaults();
@@ -177,7 +198,28 @@ namespace SixLauncher
             values["fg"] = ReadGeneration(options, picture, IsLarpCity || newDefaults ? "off" : "2");
             values["latency"] = ReadLatency(options, picture);
             values["mouse"] = options.Value("darner_mouse", picture.Value("darner_mouse", "off"));
+            if (IsLarpCity) values["prompts"] = ReadUserEnv("LARP_PROMPTS", values["prompts"]);
+            foreach (NativeSettingEntry entry in NativeCatalog.Read(this))
+            {
+                if (NativeAliases.Contains(entry.Key) || values.ContainsKey(entry.Key)) continue;
+                string raw = ReadNativeFile(entry).RawValue(entry.NativeKey ?? entry.Key, entry.Section);
+                if (raw != null) values[entry.Key] = raw;
+                else if (entry.DefaultValue != null) values[entry.Key] = entry.DefaultValue;
+            }
             return LocateGame(preferences);
+        }
+
+        private ConfigFile ReadNativeFile(NativeSettingEntry entry)
+        {
+            string relative = (entry.File ?? "").Replace('\\', Path.DirectorySeparatorChar);
+            string target = At(relative);
+            if (File.Exists(target)) return ConfigFile.Read(target);
+            if (String.Equals(entry.File, "controls.ini", StringComparison.OrdinalIgnoreCase))
+            {
+                string template = At("controls.example.ini");
+                if (File.Exists(template)) return ConfigFile.Read(template).WithPath(target);
+            }
+            return ConfigFile.Read(target);
         }
 
         private LaunchPreferences LocateGame(LaunchPreferences preferences)
@@ -209,37 +251,45 @@ namespace SixLauncher
         public void Save(string gameDirectory, IDictionary<string, string> changes, IDictionary<string, string> bindingChanges = null)
         {
             if (!HasGame(gameDirectory))
-                throw new InvalidOperationException("Sélectionne le dossier qui contient game_scarlett_master.exe.");
+                throw new InvalidOperationException(Localization.T("error.selectGameFolder"));
             if (MissingFiles().Count != 0)
-                throw new InvalidOperationException("Le paquet est incomplet. Consulte l’onglet Diagnostic.");
+                throw new InvalidOperationException(Localization.T("error.incompletePackage"));
 
-            if (IsLarpCity && (changes.Keys.Any(key => key != "profile" && key != "rate" && key != "fsr_fg_version")
-                || (bindingChanges != null && bindingChanges.Count > 0)))
-                throw new InvalidOperationException("Ces réglages sont disponibles dans le menu F10 de LarpCity.");
+            if (IsLarpCity && bindingChanges != null && bindingChanges.Count > 0)
+                throw new InvalidOperationException(Localization.T("error.larpCityBindings"));
 
             var files = new List<FileEdit>();
             var gameDir = ConfigFile.Read(At("game-dir.txt"));
             var picture = new Dictionary<string, string>();
             var options = new Dictionary<string, string>();
+            var launcherChanges = new Dictionary<string, string>();
+            string userPrompts = null;
+            var nativeEntries = NativeCatalog.Read(this).ToDictionary(item => item.Key, StringComparer.OrdinalIgnoreCase);
+            var extraChanges = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            var extraSections = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var nativeBindingChanges = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             if (!String.Equals(gameDir.FirstLine(), gameDirectory, StringComparison.OrdinalIgnoreCase))
                 files.Add(gameDir.Edit(gameDirectory + "\r\n", new UTF8Encoding(true)));
 
             if (IsVodka)
             {
+                Dictionary<string, string> vodkaBindings;
+                changes = PrepareVodkaChanges(changes, files, out vodkaBindings);
+                foreach (var pair in vodkaBindings) nativeBindingChanges[pair.Key] = pair.Value;
                 if (changes.Count > 0) files.Add(ConfigFile.Read(At(VodkaOptions)).Patch(changes, null));
                 changes = new Dictionary<string, string>();
             }
 
             if ((changes.ContainsKey("prompts") || changes.ContainsKey("bindings_only")) && Version() == "4.5.1")
-                throw new ArgumentException("Les options prompts et bindings_only nécessitent LARP 4.6.");
+                throw new ArgumentException(Localization.T("error.larp46Required"));
 
             string scale;
             if (changes.TryGetValue("scale", out scale))
             {
                 var parts = scale.Split('/');
                 if (!changes.ContainsKey("upscaler"))
-                    MapChange("upscaler", parts[0], picture, options);
+                    TryMapChange("upscaler", parts[0], picture, options, !IsLarpCity);
                 if (parts.Length == 2 && !changes.ContainsKey("upscaler_mode"))
                     picture["upscaler_mode"] = parts[1];
             }
@@ -250,21 +300,53 @@ namespace SixLauncher
                 if (change.Key == "profile")
                 {
                     var profile = ConfigFile.Read(At("launcher.ini"));
-                    files.Add(profile.Edit(change.Value + "\r\n", Encoding.ASCII));
+                    files.Add(profile.PatchFirstLine(change.Value));
                 }
+                else if (IsLarpCity && change.Key == "prompts")
+                    userPrompts = change.Value;
+                else if (!IsLarpCity && LauncherDefaults.ContainsKey(change.Key))
+                    launcherChanges[change.Key] = change.Value;
                 else if (IsLarpCity && change.Key == "rate")
                     options["frame_rate"] = change.Value;
-                else
-                    MapChange(change.Key, change.Value, picture, options);
+                else if (!TryMapChange(change.Key, change.Value, picture, options, !IsLarpCity))
+                {
+                    NativeSettingEntry native;
+                    if (!nativeEntries.TryGetValue(change.Key, out native))
+                        throw new ArgumentException(Localization.Format("error.unknownLarpSetting", change.Key));
+                    ValidateNativeValue(native, change.Value);
+                    AddNativeChange(native, change.Value, picture, options, launcherChanges, extraChanges, extraSections);
+                }
             }
 
             if (picture.Count != 0)
                 files.Add(ConfigFile.Read(At(SettingsPath)).Patch(picture, "[picture]"));
             if (options.Count != 0)
                 files.Add(ConfigFile.Read(At("options.ini")).Patch(options, null));
-            if (bindingChanges != null && bindingChanges.Count != 0)
+            if (launcherChanges.Count != 0)
+                files.Add(ConfigFile.Read(At("launcher.ini")).Patch(launcherChanges, null));
+            if (userPrompts != null)
             {
-                var bindings = ConfigFile.Read(BindingsFile).PatchBindings(ValidateBindings(bindingChanges));
+                var env = PatchUserEnv("LARP_PROMPTS", userPrompts);
+                if (env != null) files.Add(env);
+            }
+            foreach (var group in extraChanges)
+            {
+                string relative = group.Key.Replace('/', Path.DirectorySeparatorChar);
+                string target = At(relative);
+                ConfigFile source = File.Exists(target) ? ConfigFile.Read(target) :
+                    String.Equals(group.Key, "controls.ini", StringComparison.OrdinalIgnoreCase) && File.Exists(At("controls.example.ini"))
+                        ? ConfigFile.Read(At("controls.example.ini")).WithPath(target)
+                        : ConfigFile.Read(target);
+                string section;
+                extraSections.TryGetValue(group.Key, out section);
+                files.Add(source.Patch(group.Value, section));
+            }
+            var mergedBindings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (bindingChanges != null) foreach (var pair in bindingChanges) mergedBindings[pair.Key] = pair.Value;
+            foreach (var pair in nativeBindingChanges) mergedBindings[pair.Key] = pair.Value;
+            if (mergedBindings.Count != 0)
+            {
+                var bindings = ConfigFile.Read(BindingsFile).PatchBindings(IsVodka ? mergedBindings : ValidateBindings(mergedBindings));
                 if (bindings != null) files.Add(bindings);
             }
             FileEdit.ApplyAll(files);
@@ -276,11 +358,8 @@ namespace SixLauncher
             if (IsVodka)
             {
                 var info = VodkaStartInfo(ReadVodka());
-                if (IsRdna)
-                {
-                    Directory.CreateDirectory(info.EnvironmentVariables["LARP_DATA_DIR"]);
-                    Directory.CreateDirectory(info.EnvironmentVariables["LARP_CACHE_DIR"]);
-                }
+                Directory.CreateDirectory(info.EnvironmentVariables["LARP_DATA_DIR"]);
+                Directory.CreateDirectory(info.EnvironmentVariables["LARP_CACHE_DIR"]);
                 Directory.CreateDirectory(LogsDirectory);
                 return Process.Start(info);
             }
@@ -307,12 +386,12 @@ namespace SixLauncher
             foreach (var change in changes)
             {
                 if (!BindingControls.Contains(change.Key))
-                    throw new ArgumentException("Commande LARP inconnue : " + change.Key, "bindingChanges");
+                    throw new ArgumentException(Localization.Format("error.unknownLarpCommand", change.Key), "bindingChanges");
 
                 string value = change.Value ?? "";
                 var keys = value.Split(',').Select(key => key.Trim()).Where(key => key.Length != 0).ToArray();
                 if (value.IndexOfAny(new[] { '\r', '\n' }) >= 0 || keys.Any(key => !BindingKey.IsMatch(key)))
-                    throw new ArgumentException("Touche LARP invalide pour " + change.Key, "bindingChanges");
+                    throw new ArgumentException(Localization.Format("error.invalidLarpKey", change.Key), "bindingChanges");
 
                 validated.Add(change.Key, String.Join(", ", keys));
             }
@@ -324,8 +403,12 @@ namespace SixLauncher
             var xess = options.Value("xess_fg", xessDefault);
             if (xess == "2" || xess == "3" || xess == "4") return "xess" + xess;
             var count = picture.Value("frame_generation", "off");
-            if (count == "2x" || count == "3x" || count == "4x")
-                return (picture.Value("frame_generator", "fsr") == "dlss" ? "dlss" : "fsr") + count[0];
+            if (count == "2x" || count == "3x" || count == "4x" || count == "5x" || count == "6x")
+            {
+                string generator = picture.Value("frame_generator", "fsr");
+                if (generator != "dlss" && generator != "fsr" && generator != "mvfg" && generator != "ditto") generator = "fsr";
+                return generator + count[0];
+            }
             return count;
         }
 
@@ -339,17 +422,17 @@ namespace SixLauncher
             return overrideValue == "off" || antiLag == "off" || reflex == "off" ? "off" : "auto";
         }
 
-        private static void MapChange(string key, string value, IDictionary<string, string> picture, IDictionary<string, string> options)
+        private static bool TryMapChange(string key, string value, IDictionary<string, string> picture, IDictionary<string, string> options, bool writeXess)
         {
             if (PictureDefaults.ContainsKey(key))
             {
                 picture[key] = key == "upscaler" && value == "auto" ? "default" : value;
-                return;
+                return true;
             }
             if (OptionDefaults.ContainsKey(key))
             {
                 options[key] = value;
-                return;
+                return true;
             }
 
             switch (key)
@@ -357,33 +440,105 @@ namespace SixLauncher
                 case "rate":
                     options["frame_rate"] = "default";
                     picture["frame_rate"] = value;
-                    break;
+                    return true;
                 case "fg":
                     var xess = Regex.Match(value, @"^xess([234])$");
-                    var generated = Regex.Match(value, @"^(fsr|dlss)([234])$");
-                    options["xess_fg"] = xess.Success ? xess.Groups[1].Value : "off";
+                    var generated = Regex.Match(value, @"^(fsr|dlss|mvfg|ditto)([2-6])$");
+                    if (writeXess) options["xess_fg"] = xess.Success ? xess.Groups[1].Value : "off";
                     picture["frame_generation"] = generated.Success ? generated.Groups[2].Value + "x" : "off";
                     picture["frame_generator"] = generated.Success ? generated.Groups[1].Value : "fsr";
-                    break;
+                    return true;
                 case "latency":
-                    options["antilag2"] = "menu";
+                    if (writeXess) options["antilag2"] = "menu";
                     picture["antilag2"] = value == "auto" ? "default" : value == "antilag2" ? "on" : "off";
                     picture["reflex"] = value == "auto" ? "default" : value == "reflex" ? "on" : value == "boost" ? "boost" : "off";
-                    break;
+                    return true;
                 case "mouse":
                     options["darner_mouse"] = "default";
                     picture["darner_mouse"] = value;
-                    break;
+                    return true;
                 default:
-                    throw new ArgumentException("Réglage LARP inconnu : " + key);
+                    return false;
             }
+        }
+
+        private static void ValidateNativeValue(NativeSettingEntry entry, string value)
+        {
+            if (value == null || value.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+                throw new ArgumentException(Localization.Format("error.invalidValue", entry.Label ?? entry.Key, value ?? ""));
+            if (entry.Choices.Count > 0 && !entry.AllowCustom &&
+                !entry.Choices.Any(choice => String.Equals(choice.Key, value, StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException(Localization.Format("error.invalidValue", entry.Label ?? entry.Key, value));
+        }
+
+        private void AddNativeChange(NativeSettingEntry entry, string value, IDictionary<string, string> picture,
+            IDictionary<string, string> options, IDictionary<string, string> launcher, IDictionary<string, Dictionary<string, string>> extra,
+            IDictionary<string, string> extraSections)
+        {
+            string file = (entry.File ?? "").Replace('\\', '/');
+            string key = entry.NativeKey ?? entry.Key;
+            string settings = NativeCatalog.SettingsFile(this).Replace('\\', '/');
+            if (String.Equals(file, "options.ini", StringComparison.OrdinalIgnoreCase)) options[key] = value;
+            else if (String.Equals(file, "launcher.ini", StringComparison.OrdinalIgnoreCase)) launcher[key] = value;
+            else if (String.Equals(file, settings, StringComparison.OrdinalIgnoreCase)) picture[key] = value;
+            else
+            {
+                Dictionary<string, string> group;
+                if (!extra.TryGetValue(file, out group))
+                {
+                    group = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    extra[file] = group;
+                }
+                group[key] = value;
+                if (entry.Section != null && !extraSections.ContainsKey(file)) extraSections[file] = entry.Section;
+            }
+        }
+
+        private string ReadUserEnv(string name, string fallback)
+        {
+            var file = ConfigFile.Read(At("user.env"));
+            foreach (string raw in file.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith(";", StringComparison.Ordinal)) continue;
+                int equal = line.IndexOf('=');
+                if (equal < 0) continue;
+                if (!String.Equals(line.Substring(0, equal).Trim(), name, StringComparison.OrdinalIgnoreCase)) continue;
+                string value = line.Substring(equal + 1).Trim().Trim('"', '\'');
+                return String.IsNullOrEmpty(value) ? fallback : value.ToLowerInvariant();
+            }
+            return fallback;
+        }
+
+        private FileEdit PatchUserEnv(string name, string value)
+        {
+            var file = ConfigFile.Read(At("user.env"));
+            string newline = file.Text.Contains("\r\n") ? "\r\n" : "\n";
+            var lines = new List<string>(file.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.None));
+            while (lines.Count > 0 && lines[lines.Count - 1].Length == 0) lines.RemoveAt(lines.Count - 1);
+            string replacement = name + "=" + value;
+            bool found = false;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith(";", StringComparison.Ordinal)) continue;
+                int equal = line.IndexOf('=');
+                if (equal < 0 || !String.Equals(line.Substring(0, equal).Trim(), name, StringComparison.OrdinalIgnoreCase)) continue;
+                lines[i] = replacement; found = true; break;
+            }
+            if (!found) lines.Add(replacement);
+            string text = String.Join(newline, lines.ToArray()) + newline;
+            byte[] before = file.OriginalBytes;
+            byte[] after = new UTF8Encoding(false).GetBytes(text);
+            if (before != null && before.SequenceEqual(after)) return null;
+            return new FileEdit(At("user.env"), before, after);
         }
     }
 
     internal sealed class ConfigFile
     {
         private static readonly Regex Assignment = new Regex(
-            @"^(?<prefix>[ \t]*(?<key>[\w.-]+)[ \t]*=[ \t]*)(?<value>[^;#]*)(?<comment>[;#].*)?$",
+            @"^(?<prefix>[ \t]*(?<key>[\w.-]+)[ \t]*=[ \t]*)(?<value>.*?)(?<comment>[ \t]+[;#].*)?$",
             RegexOptions.CultureInvariant);
 
         private readonly string path;
@@ -399,6 +554,7 @@ namespace SixLauncher
         }
 
         public string Text { get; private set; }
+        public byte[] OriginalBytes { get { return bytes; } }
 
         public static ConfigFile Read(string path)
         {
@@ -446,14 +602,32 @@ namespace SixLauncher
 
         public string RawValue(string key)
         {
+            return RawValue(key, null);
+        }
+
+        public string RawValue(string key, string section)
+        {
             string value = null;
+            string currentSection = null;
             foreach (var line in Lines(Text))
             {
+                string trimmed = line.Trim();
+                if (trimmed.StartsWith("[", StringComparison.Ordinal) && trimmed.EndsWith("]", StringComparison.Ordinal))
+                {
+                    currentSection = trimmed.Substring(1, trimmed.Length - 2).Trim();
+                    continue;
+                }
+                if (section != null && !String.Equals(currentSection, section, StringComparison.OrdinalIgnoreCase)) continue;
                 var match = Assignment.Match(line);
                 if (match.Success && String.Equals(match.Groups["key"].Value, key, StringComparison.OrdinalIgnoreCase))
                     value = match.Groups["value"].Value.Trim();
             }
             return String.IsNullOrEmpty(value) ? null : value;
+        }
+
+        public ConfigFile WithPath(string target)
+        {
+            return new ConfigFile(target, bytes, Text, encoding);
         }
 
         public FileEdit Edit(string text, Encoding targetEncoding)
@@ -471,6 +645,17 @@ namespace SixLauncher
         {
             if (bytes == null && changes.Values.All(String.IsNullOrEmpty)) return null;
             return Edit(PatchText(changes, null, true), new UTF8Encoding(false));
+        }
+
+        public FileEdit PatchFirstLine(string value)
+        {
+            string newline = Text.Contains("\r\n") ? "\r\n" : Text.Contains("\n") ? "\n" : Text.Contains("\r") ? "\r" : "\r\n";
+            var lines = Lines(Text).ToList();
+            if (lines.Count > 0 && lines[lines.Count - 1] == "") lines.RemoveAt(lines.Count - 1);
+            if (lines.Count == 0) lines.Add(value); else lines[0] = value;
+            bool endsWithNewline = Text.EndsWith("\n", StringComparison.Ordinal) || Text.EndsWith("\r", StringComparison.Ordinal);
+            string text = String.Join(newline, lines) + (endsWithNewline || Text.Length == 0 ? newline : "");
+            return Edit(text, Encoding.ASCII);
         }
 
         private string PatchText(IDictionary<string, string> changes, string section, bool removeEmpty)
@@ -560,7 +745,7 @@ namespace SixLauncher
                 }
                 if (rollbackErrors.Count == 0) throw;
                 rollbackErrors.Insert(0, error);
-                throw new IOException("Certains réglages ont été modifiés ailleurs pendant l’écriture. Relis la configuration de LARP.", new AggregateException(rollbackErrors));
+                throw new IOException(Localization.T("error.settingsChangedMeanwhile"), new AggregateException(rollbackErrors));
             }
             finally
             {
@@ -600,7 +785,7 @@ namespace SixLauncher
             var current = File.Exists(target) ? File.ReadAllBytes(target) : null;
             if (expected == null && current == null) return;
             if (expected != null && current != null && expected.SequenceEqual(current)) return;
-            throw new IOException("Le fichier " + Path.GetFileName(target) + " a changé pendant l’écriture.");
+            throw new IOException(Localization.Format("error.fileChanged", Path.GetFileName(target)));
         }
 
         private void Cleanup()

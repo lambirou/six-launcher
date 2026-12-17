@@ -9,8 +9,9 @@ namespace SixLauncher;
 internal sealed partial class Launcher
 {
     private static readonly FontFamily Anton = new("avares://SixLauncher/Assets/Anton#Anton");
-    private static readonly FontFamily DisplayFont = FontManager.Current.SystemFonts.Any(font => font.Name == "Impact")
+    private static readonly FontFamily LatinDisplayFont = FontManager.Current.SystemFonts.Any(font => font.Name == "Impact")
         ? new FontFamily("Impact") : Anton;
+    private static FontFamily DisplayFont { get { return Localization.UsesComplexScript ? FontFamily.Default : LatinDisplayFont; } }
     private static readonly IBrush Line = Brush.Parse("#4BFFFFFF");
     private static readonly IBrush Tint = Brush.Parse("#1AFFFFFF");
     private static readonly IBrush Selection = new LinearGradientBrush
@@ -21,10 +22,14 @@ internal sealed partial class Launcher
     private readonly Grid surface = new();
     private readonly Grid root = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
     private readonly Grid heading = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+    private Grid headerGrid, footerGrid;
+    private StackPanel headerDrag;
+    private Button diagnosticsButton;
     private readonly TextBlock brand = Label("SIXLAUNCHER", 33, Brushes.White);
     private readonly TextBlock signal = Label("", 32, Accent);
     private readonly TextBlock summary = Label("", 17, Muted);
     private readonly StackPanel captions = new() { Orientation = Orientation.Horizontal };
+    private Button minimizeButton, maximizeButton, closeButton;
     private readonly Button gpu;
     private readonly Button secondary;
     private readonly Viewbox logo = new();
@@ -40,6 +45,7 @@ internal sealed partial class Launcher
     private Grid Header()
     {
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
+        headerGrid = header;
         var emblem = new Canvas { Width = 100, Height = 100 };
         emblem.Children.Add(new Avalonia.Controls.Shapes.Path
         {
@@ -59,6 +65,7 @@ internal sealed partial class Launcher
             Orientation = Orientation.Horizontal, Background = Brushes.Transparent,
             Spacing = 12, Children = { logo, brand }
         };
+        headerDrag = drag;
         header.Children.Add(drag);
         Grid.SetColumn(gpu, 1);
         header.Children.Add(gpu);
@@ -72,17 +79,19 @@ internal sealed partial class Launcher
                 else View.BeginMoveDrag(e);
             };
             captions.Children.Add(new Border { Width = 1, Height = 26, Background = Line, Margin = new Thickness(12, 0, 6, 0) });
-            captions.Children.Add(Caption("─", "Réduire", () => View.WindowState = WindowState.Minimized));
-            var maximize = Caption("□", "Agrandir", ToggleMaximize);
+            minimizeButton = Caption("─", Localization.T("window.minimize"), () => View.WindowState = WindowState.Minimized);
+            captions.Children.Add(minimizeButton);
+            maximizeButton = Caption("□", Localization.T("window.maximize"), ToggleMaximize);
             View.PropertyChanged += (_, e) =>
             {
                 if (e.Property != Window.WindowStateProperty) return;
                 bool full = View.WindowState == WindowState.Maximized;
-                maximize.Content = full ? "❐" : "□";
-                Describe(maximize, full ? "Restaurer" : "Agrandir");
+                maximizeButton.Content = full ? "❐" : "□";
+                Describe(maximizeButton, full ? Localization.T("window.restore") : Localization.T("window.maximize"));
             };
-            captions.Children.Add(maximize);
-            captions.Children.Add(Caption("×", "Fermer", View.Close));
+            captions.Children.Add(maximizeButton);
+            closeButton = Caption("×", Localization.T("window.close"), View.Close);
+            captions.Children.Add(closeButton);
             Grid.SetColumn(captions, 2);
             header.Children.Add(captions);
         }
@@ -142,10 +151,10 @@ internal sealed partial class Launcher
         Grid.SetRow(rowScroll, 2); main.Children.Add(rowScroll);
         Grid.SetRow(actions, 3); main.Children.Add(actions);
 
-        for (int i = 0; i < Pages.Length; i++)
+        for (int i = 0; i < PageKeys.Length; i++)
         {
             int index = i;
-            Tab(Pages[i], false, () => Go(index), true);
+            Tab(PageName(i), false, () => Go(index), true);
         }
         navStrip.Child = new StackPanel
         {
@@ -153,7 +162,7 @@ internal sealed partial class Launcher
             Children = { Shortcut("Q", -1), navigation, Shortcut("E", 1) }
         };
         var nav = new Grid { Children = { navStrip, compactNavigation } };
-        var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 12 };
+        footerGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 12 };
         status.FontWeight = FontWeight.SemiBold;
         summary.TextTrimming = TextTrimming.CharacterEllipsis;
         summary.TextWrapping = TextWrapping.NoWrap;
@@ -163,16 +172,16 @@ internal sealed partial class Launcher
         var lines = new StackPanel { Children = { status, summary } };
         Grid.SetColumn(lines, 1);
         info.Children.Add(lines);
-        var diagnostics = ActionButton("", () => Go(5));
-        diagnostics.Content = info;
-        diagnostics.FontFamily = FontFamily.Default;
-        diagnostics.FontWeight = FontWeight.Normal;
-        diagnostics.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        diagnostics.HorizontalAlignment = HorizontalAlignment.Stretch;
-        diagnostics.Margin = diagnostics.Padding = default;
-        footer.Children.Add(diagnostics);
+        diagnosticsButton = ActionButton("", () => Go(5));
+        diagnosticsButton.Content = info;
+        diagnosticsButton.FontFamily = FontFamily.Default;
+        diagnosticsButton.FontWeight = FontWeight.Normal;
+        diagnosticsButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        diagnosticsButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+        diagnosticsButton.Margin = diagnosticsButton.Padding = default;
+        footerGrid.Children.Add(diagnosticsButton);
         Grid.SetColumn(secondary, 1);
-        footer.Children.Add(secondary);
+        footerGrid.Children.Add(secondary);
         play.Background = Accent;
         play.Foreground = Background;
         play.FontFamily = DisplayFont;
@@ -182,13 +191,13 @@ internal sealed partial class Launcher
         play.Margin = new Thickness(0, 0, 6, 0);
         play.Click += (_, _) => Guard(() => { if (checks.All(c => c.Ok)) Play(); else Go(5); });
         Grid.SetColumn(play, 2);
-        footer.Children.Add(play);
+        footerGrid.Children.Add(play);
 
         root.Children.Add(Header());
         Grid.SetRow(nav, 1); root.Children.Add(nav);
         body.Children.Add(main); body.Children.Add(help);
         Grid.SetRow(body, 2); root.Children.Add(body);
-        Grid.SetRow(footer, 3); root.Children.Add(footer);
+        Grid.SetRow(footerGrid, 3); root.Children.Add(footerGrid);
         surface.Children.Add(artwork);
         surface.Children.Add(root);
         surface.Children.Add(toast);
@@ -273,13 +282,70 @@ internal sealed partial class Launcher
             if (!main.Children.Contains(tabs)) main.Children.Add(tabs);
             if (!main.Children.Contains(actions)) main.Children.Add(actions);
         }
+        ApplyDirectionLayout();
         if (profile != null) Render();
+    }
+
+    private void ApplyDirectionLayout()
+    {
+        bool rtl = Localization.IsRightToLeft;
+        bool compact = Compact;
+        FlowDirection direction = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        surface.FlowDirection = root.FlowDirection = body.FlowDirection = main.FlowDirection = direction;
+        heading.FlowDirection = title.FlowDirection = helpTitle.FlowDirection = helpText.FlowDirection = context.FlowDirection = direction;
+        status.FlowDirection = summary.FlowDirection = notice.FlowDirection = direction;
+        actions.FlowDirection = tabs.FlowDirection = navigation.FlowDirection = navStrip.FlowDirection = compactNavigation.FlowDirection = direction;
+        captions.FlowDirection = direction;
+        navStrip.HorizontalAlignment = rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        if (headerGrid != null) headerGrid.FlowDirection = direction;
+        if (footerGrid != null) footerGrid.FlowDirection = direction;
+        if (headerDrag != null)
+        {
+            headerDrag.FlowDirection = direction;
+            headerDrag.HorizontalAlignment = rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        }
+        if (headerGrid != null)
+        {
+            headerGrid.ColumnDefinitions = new ColumnDefinitions(rtl ? "Auto,Auto,*" : "*,Auto,Auto");
+            Grid.SetColumn(headerDrag, rtl ? 2 : 0);
+            Grid.SetColumn(gpu, 1);
+            Grid.SetColumn(captions, rtl ? 0 : 2);
+        }
+        if (compact)
+        {
+            body.ColumnDefinitions = new ColumnDefinitions("*");
+            Grid.SetColumn(main, 0);
+            Grid.SetColumn(help, 0);
+        }
+        else
+        {
+            body.ColumnDefinitions = new ColumnDefinitions(rtl ? "*,735" : "735,*");
+            Grid.SetColumn(main, rtl ? 1 : 0);
+            Grid.SetColumn(help, rtl ? 0 : 1);
+        }
+        Grid.SetRow(main, 0);
+        Grid.SetRow(help, compact ? 1 : 0);
+        heading.ColumnDefinitions = new ColumnDefinitions(rtl ? "Auto,*" : "*,Auto");
+        Grid.SetColumn(heading.Children[0], rtl ? 1 : 0);
+        Grid.SetColumn(context, rtl ? 0 : 1);
+        context.HorizontalAlignment = rtl ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        if (heading.Children[0] is Viewbox titleBox)
+            titleBox.HorizontalAlignment = rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        help.FlowDirection = direction;
+        rowScroll.FlowDirection = direction;
+        if (footerGrid != null)
+        {
+            footerGrid.ColumnDefinitions = new ColumnDefinitions(rtl ? "Auto,Auto,*" : "*,Auto,Auto");
+            Grid.SetColumn(diagnosticsButton, rtl ? 2 : 0);
+            Grid.SetColumn(secondary, 1);
+            Grid.SetColumn(play, rtl ? 0 : 2);
+        }
     }
 
     private void UpdateHeading()
     {
         bool front = page == 0;
-        title.Text = Pages[page].ToUpperInvariant();
+        title.Text = PageName(page).ToUpperInvariant();
         title.FontSize = Compact ? 23 : front ? 74 : 30;
         title.TextWrapping = TextWrapping.NoWrap;
         title.RenderTransform = front ? new SkewTransform(-9, 0) : null;
@@ -288,7 +354,7 @@ internal sealed partial class Launcher
         context.Text = EngineLabel + "    /    " + profile.Name;
         help.IsVisible = Compact || !front;
         main.RowDefinitions[2].Height = Compact ? GridLength.Star : GridLength.Auto;
-        rowScroll.MaxHeight = Compact ? double.PositiveInfinity : page == 2 ? 316 : front ? 288 : 383;
+        rowScroll.MaxHeight = Compact ? double.PositiveInfinity : (page == 2 || page == 7) ? 316 : front ? 288 : 383;
         tabs.Margin = Compact ? default : new Thickness(0, 0, 0, 14);
         actions.Margin = Compact ? default : new Thickness(0, 13, 0, 0);
     }

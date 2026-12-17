@@ -16,7 +16,11 @@ namespace SixLauncher
 
         private static readonly string[] SettingsNames =
         {
-            "options.ini", "bindings.ini", "launcher.ini", "data/7952987A/settings.ini"
+            "options.ini", "bindings.ini", "launcher.ini", "controls.ini", "six-launcher.ini",
+            "user.env", "user.ps1", "play.txt", "uw-options.ini", "launcher-config.json",
+            "ultrawide/uw-options.ini", "data/7952987A/settings.ini", "data/7952987A/menu_style.ini",
+            "data/7952987A/user.env", "data/7952987A/user.ps1", "data/7952987A/title-values.ini",
+            "data/7952987A/storage/settings/settings.xml"
         };
 
         private static readonly char[] InvalidNameChars = EngineCatalog.InvalidPortableNameChars;
@@ -67,7 +71,7 @@ namespace SixLauncher
                 files["options.ini"] = options;
 
             AddDataLogs(Path.Combine(package.Root, "data"), files);
-            if (files.Count == 0) throw new InvalidOperationException("Aucun journal ni réglage à exporter.");
+            if (files.Count == 0) throw new InvalidOperationException(Localization.T("error.noLogsOrSettings"));
 
             string user = Environment.GetEnvironmentVariable("USERNAME");
             if (String.IsNullOrEmpty(user)) user = Environment.UserName;
@@ -94,15 +98,15 @@ namespace SixLauncher
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using (var input = File.OpenRead(path))
             {
-                if (input.Length > MaxArchiveBytes) throw new InvalidDataException("L’archive de réglages est trop volumineuse.");
+                if (input.Length > MaxArchiveBytes) throw new InvalidDataException(Localization.T("error.settingsArchiveTooLarge"));
                 using (var zip = new ZipArchive(input, ZipArchiveMode.Read))
                 {
-                    if (zip.Entries.Count > MaxEntries) throw new InvalidDataException("L’archive contient trop d’entrées.");
+                    if (zip.Entries.Count > MaxEntries) throw new InvalidDataException(Localization.T("error.archiveTooManyEntries"));
                     foreach (var entry in zip.Entries)
                     {
                         bool directory;
                         string name = ValidateEntry(entry, out directory);
-                        if (!seen.Add(name)) throw new InvalidDataException("L’archive de réglages contient un doublon.");
+                        if (!seen.Add(name)) throw new InvalidDataException(Localization.T("error.settingsArchiveDuplicate"));
                         if (directory || Array.FindIndex(SettingsNames, item => String.Equals(item, name, StringComparison.OrdinalIgnoreCase)) < 0)
                             continue;
 
@@ -114,7 +118,7 @@ namespace SixLauncher
                 }
             }
 
-            if (incoming.Count == 0) throw new InvalidDataException("L’archive ne contient aucun réglage LARP.");
+            if (incoming.Count == 0) throw new InvalidDataException(Localization.T("error.noLarpSettings"));
             return incoming;
         }
 
@@ -130,14 +134,14 @@ namespace SixLauncher
             if ((attributes & (int)FileAttributes.ReparsePoint) != 0
                 || (unixKind != 0 && unixKind != 0x8000 && unixKind != 0x4000)
                 || (directory && entry.Length != 0))
-                throw new InvalidDataException("L’archive contient une entrée ZIP dangereuse.");
+                throw new InvalidDataException(Localization.T("error.zipDangerousEntry"));
 
             foreach (string part in path.Split('/'))
             {
                 if (part.Length == 0 || part.EndsWith(".", StringComparison.Ordinal)
                     || part.EndsWith(" ", StringComparison.Ordinal) || part.IndexOfAny(InvalidNameChars) >= 0
                     || DeviceName.IsMatch(part))
-                    throw new InvalidDataException("L’archive contient un chemin ZIP dangereux.");
+                    throw new InvalidDataException(Localization.T("error.zipDangerousPath"));
             }
 
             return path;
@@ -172,7 +176,7 @@ namespace SixLauncher
                 bool expectedDirectory = i < parts.Length - 1;
                 bool isDirectory = (attributes.Value & FileAttributes.Directory) != 0;
                 if ((attributes.Value & FileAttributes.ReparsePoint) != 0 || isDirectory != expectedDirectory)
-                    throw new IOException("Chemin de réglage LARP non valide : " + name);
+                    throw new IOException(Localization.Format("error.invalidSettingPath", name));
             }
             return path;
         }
@@ -180,7 +184,7 @@ namespace SixLauncher
         private static void CheckLength(long length)
         {
             if (length < 0 || length > MaxSettingsBytes)
-                throw new InvalidDataException("Un fichier de réglages dépasse la taille autorisée.");
+                throw new InvalidDataException(Localization.T("error.settingTooLarge"));
         }
 
         private static byte[] ReadSettingsBytes(Stream input, int length)
@@ -190,10 +194,10 @@ namespace SixLauncher
             while (offset < length)
             {
                 int count = input.Read(bytes, offset, length - offset);
-                if (count == 0) throw new InvalidDataException("Un fichier de réglages est incomplet.");
+                if (count == 0) throw new InvalidDataException(Localization.T("error.settingIncomplete"));
                 offset += count;
             }
-            if (input.ReadByte() != -1) throw new InvalidDataException("La taille d’un fichier de réglages est incorrecte.");
+            if (input.ReadByte() != -1) throw new InvalidDataException(Localization.T("error.settingWrongSize"));
             return bytes;
         }
 

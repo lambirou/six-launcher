@@ -68,3 +68,13 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Sprint.ps1
 ~~~
 
 Compléter sous Windows avec des parties de test isolées et documenter dans le README les réglages disponibles, les langues, les routes vérifiées et la procédure de récupération.
+
+## État de livraison — 17 décembre 2026
+
+- **Sprint 1 — inventaire.** Livré dans `docs/sprint-1-inventaire.md`, `docs/inventaire-larpcity.md`, `docs/inventaire-vodka.md` et `docs/inventaire/`.
+- **Sprint 2 — internationalisation.** Livré pour Avalonia et WPF avec six catalogues complets (`en`, `fr`, `es`, `pt-BR`, `zh-Hans`, `ar`), détection/repli, mémoire du choix, RTL arabe, polices de repli et tests clavier/persistance. La langue du jeu reste un réglage distinct.
+- **Sprint 3 — réglages.** Catalogue partagé complété par les sources natives des paquets : toutes les clés `settings.ini` de LarpCity, les lignes et clés LARP AMD, les commandes `controls.ini`, les fichiers Vodka `settings.ini`, `bindings.ini` et `uw-options.ini`, ainsi que les options de lancement documentées. Recherche inter-onglets, valeurs libres, notes de redémarrage/non-validation, dépendances de variantes, réinitialisation par section avec défauts versionnés, conservation des clés inconnues et `prompts` Xbox/PlayStation sont couverts par les deux interfaces.
+- **Sprint 4 — progression.** Service de scan/datation ASAV v2, séparation des préférences et du profil joueur, dates fiables ou estimées, égalités explicites, archives ZIP vérifiées avec empreintes et dates, import/export, archivage automatique différé et reprise de l’instantané en attente.
+- **Sprint 5 — restauration et transferts.** Matrice directionnelle publiée dans [matrice-compatibilite-sauvegardes.md](matrice-compatibilite-sauvegardes.md), sélection du compte cible, contrôle d’espace et d’empreintes, sauvegarde de secours vérifiée, journal transactionnel `prepared`/`verified`/`completed`/`undoPrepared`, annulation et reprise automatique au démarrage. Les routes inter-moteurs restent volontairement bloquées tant qu’elles n’ont pas été chargées puis resauvegardées en jeu.
+
+Limites explicitement conservées : aucun moteur n’a été lancé pendant les tests automatisés ; les routes inter-moteurs, l’effet réel des options `[untested]` et les champs propres au lanceur natif Vodka non convertibles en option moteur ou variable documentée restent à valider sur un hôte Windows avec le jeu. Les tests synthétiques ne sont jamais présentés comme une validation en jeu.

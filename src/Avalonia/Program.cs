@@ -43,7 +43,7 @@ internal sealed class DesktopApp : Application
                     Title = "SixLauncher", Width = 560, Height = 230,
                     Content = new TextBlock
                     {
-                        Text = "Impossible d’ouvrir SixLauncher.\n\n" + error.Message,
+                        Text = Localization.Format("app.openFailed", error.Message),
                         Margin = new Thickness(24), TextWrapping = Avalonia.Media.TextWrapping.Wrap
                     }
                 };

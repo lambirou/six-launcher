@@ -32,14 +32,16 @@ namespace SixLauncher
         private void DrawRow(int index)
         {
             Entry r=entries[index];
+            bool rtl=Localization.IsRightToLeft;
             var face=r.Face=new Button{Height=page==0?66:62,FontFamily=new FontFamily("Segoe UI"),FontSize=22,
                 HorizontalContentAlignment=HorizontalAlignment.Stretch,BorderThickness=new Thickness(0,0,0,1),BorderBrush=Line,
                 Padding=new Thickness(16,0,12,0)};
-            var box=new DockPanel();
-            var tail=new StackPanel{Orientation=Orientation.Horizontal};
-            DockPanel.SetDock(tail,Dock.Right);
+            var box=new DockPanel{FlowDirection=rtl?System.Windows.FlowDirection.RightToLeft:System.Windows.FlowDirection.LeftToRight};
+            var tail=new StackPanel{Orientation=Orientation.Horizontal,FlowDirection=System.Windows.FlowDirection.LeftToRight};
+            DockPanel.SetDock(tail,rtl?Dock.Left:Dock.Right);
             var value=Label(r.Value,21);
             value.FontWeight=FontWeights.SemiBold;value.MaxWidth=345;
+            value.TextAlignment=rtl?TextAlignment.Right:TextAlignment.Left;
             tail.Children.Add(value);
             if(r.Step!=null)
             {
@@ -48,16 +50,23 @@ namespace SixLauncher
                 tail.Children.Add(count);
                 foreach(int direction in new[]{-1,1})
                 {
-                    var arrow=Label(direction<0?"‹":"›",32);
+                    var arrow=Label(direction<0?(rtl?"›":"‹"):(rtl?"‹":"›"),32);
                     arrow.TextAlignment=TextAlignment.Center;
                     arrow.Width=36;arrow.Height=52;arrow.Background=Brushes.Transparent;
                     arrow.PreviewMouseLeftButtonDown+=(s,e)=>{e.Handled=true;Guard(()=>Adjust(index,direction));};
                     tail.Children.Add(arrow);
                 }
             }
-            else if(r.Activate!=null) tail.Children.Add(Label("   ›",28));
+            else if(r.Activate!=null) tail.Children.Add(Label(rtl?"   ‹":"   ›",28));
+            if(rtl)
+            {
+                var items=new List<UIElement>();
+                foreach(UIElement item in tail.Children)items.Add(item);
+                tail.Children.Clear();
+                for(int i=items.Count-1;i>=0;i--)tail.Children.Add(items[i]);
+            }
             box.Children.Add(tail);
-            var text=Label(r.Label,22);text.Margin=new Thickness(0,0,12,0);box.Children.Add(text);
+            var text=Label(r.Label,22);text.Margin=new Thickness(0,0,12,0);text.TextAlignment=rtl?TextAlignment.Right:TextAlignment.Left;box.Children.Add(text);
             face.Content=box;
             System.Windows.Automation.AutomationProperties.SetName(face,r.Label+" "+r.Value);
             face.GotKeyboardFocus+=(s,e)=>Highlight(index);

@@ -23,6 +23,7 @@ namespace SixLauncher
         {
             try
             {
+                Localization.Use(null);
                 using (var mutex = new Mutex(false, @"Local\SixLauncher.Launcher"))
                 {
                     bool acquired;
@@ -30,7 +31,7 @@ namespace SixLauncher
                     catch (AbandonedMutexException) { acquired = true; }
                     if (!acquired)
                     {
-                        MessageBox.Show("SixLauncher est déjà ouvert.", "SixLauncher");
+                        MessageBox.Show(Localization.T("app.alreadyOpen"), "SixLauncher");
                         return;
                     }
                     try
@@ -44,7 +45,7 @@ namespace SixLauncher
             }
             catch (Exception error)
             {
-                MessageBox.Show("Impossible d’ouvrir SixLauncher.\n\n" + error.Message,
+                MessageBox.Show(Localization.Format("app.openFailed", error.Message),
                     "SixLauncher", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -52,7 +53,6 @@ namespace SixLauncher
 
     internal sealed partial class Launcher
     {
-        private static readonly string[] Pages={"Accueil","Profils","Réglages","Matériel","Moteurs","Diagnostic","Historique","Sauvegardes"};
         private readonly SprintStore store;
         private readonly EngineCatalog catalog;
         private SprintState State { get { return store.State; } }
@@ -83,6 +83,7 @@ namespace SixLauncher
             screen=bounds.Width+"x"+bounds.Height;
             hardware=card.Name+(card.MemoryGB>0?" · "+card.MemoryGB+" Go":"")+" · "+screen;
             store=new SprintStore(Path.GetDirectoryName(Path.GetDirectoryName(fork.Root)));
+            Localization.Use(State.Language);
             catalog=new EngineCatalog(fork.Root,store);
             using(var stream=Resource("Launcher.xaml")) View=(Window)XamlReader.Load(stream);
             chrome=WindowChrome.GetWindowChrome(View);
@@ -90,7 +91,7 @@ namespace SixLauncher
             View.Width=Math.Min(View.Width,SystemParameters.WorkArea.Width);
             View.Height=Math.Min(View.Height,SystemParameters.WorkArea.Height);
             var gpu=Find<Button>("Gpu");
-            gpu.Content="▣   "+card.Name+"    ⌄";gpu.Click+=(s,e)=>Guard(()=>Go(3));
+            gpu.Content="▣   "+HardwareDisplay(card.Name)+"    ⌄";gpu.Click+=(s,e)=>Guard(()=>Go(3));
             Find<Button>("WindowMin").Click+=(s,e)=>View.WindowState=WindowState.Minimized;
             Find<Button>("WindowMax").Click+=(s,e)=>ToggleWindow();
             Find<Button>("WindowClose").Click+=(s,e)=>View.Close();
@@ -109,8 +110,10 @@ namespace SixLauncher
             View.SizeChanged+=(s,e)=>UpdateChrome();
             View.Closed+=(s,e)=>{pad.Stop();toast.Stop();};
             View.Activated+=(s,e)=>{if(!busy)Guard(()=>{Inspect();if(page==5)Render();else Status();});};
+            ApplyLanguage();
             LoadEngine();
             Go(0);
+            RecoverSaveJournal();
             UpdateWindowState();
         }
 
@@ -124,8 +127,9 @@ namespace SixLauncher
             Find<FrameworkElement>("MaxGlyph").Visibility=maximized?Visibility.Collapsed:Visibility.Visible;
             Find<FrameworkElement>("RestoreGlyph").Visibility=maximized?Visibility.Visible:Visibility.Collapsed;
             var button=Find<Button>("WindowMax");
-            button.ToolTip=maximized?"Restaurer":"Agrandir";
-            System.Windows.Automation.AutomationProperties.SetName(button,maximized?"Restaurer la fenêtre":"Agrandir la fenêtre");
+            string label=maximized?Localization.T("window.restore"):Localization.T("window.maximize");
+            button.ToolTip=label;
+            System.Windows.Automation.AutomationProperties.SetName(button,label);
         }
         private void UpdateChrome()
         {
@@ -214,16 +218,85 @@ namespace SixLauncher
         {
             bool ok=checks.All(c=>c.Ok);
             Text("Signal",ok?"✓":"!");
-            Text("StatusTitle",ok?"Prêt à jouer":"Vérification requise");
-            Text("StatusLine",EngineLabel+"    ·    "+profile.Name+"    ·    "+checks.Count(c=>c.Ok)+"/"+checks.Count+" contrôles réussis");
-            Text("PlayText",ok?"JOUER":"DIAGNOSTIC");
-            Find<Button>("Secondary").Content=page==0?"VÉRIFIER":"ACCUEIL";
+            Text("StatusTitle",ok?Localization.T("status.ready"):Localization.T("status.issues"));
+            Text("StatusLine",Localization.Format("status.summary",EngineLabel,profile.Name,checks.Count(c=>c.Ok),checks.Count));
+            Text("PlayText",(ok?Localization.T("action.play"):Localization.T("action.diagnostic")).ToUpperInvariant());
+            Find<Button>("Secondary").Content=(page==0?Localization.T("action.verify"):Localization.T("action.home")).ToUpperInvariant();
         }
 
         private void Go(int index)
         {
-            page=(index+Pages.Length)%Pages.Length;selected=page==4?Engine:0;group=0;
+            page=(index+PageCount)%PageCount;settingSearch="";selected=page==4?Engine:0;group=0;
             Inspect();Render();
+        }
+
+        private void ApplyLanguage()
+        {
+            View.Title=Localization.T("app.title","SixLauncher");
+            View.FlowDirection=Localization.IsRightToLeft?System.Windows.FlowDirection.RightToLeft:System.Windows.FlowDirection.LeftToRight;
+            View.Resources["DisplayFont"]=Localization.UsesComplexScript?new FontFamily("Segoe UI"):new FontFamily("Impact");
+            var gpu=Find<Button>("Gpu");
+            gpu.Content="▣   "+HardwareDisplay(card.Name)+"    ⌄";
+            string min=Localization.T("window.minimize"), close=Localization.T("window.close");
+            var minButton=Find<Button>("WindowMin");
+            minButton.ToolTip=min;System.Windows.Automation.AutomationProperties.SetName(minButton,min);
+            var closeButton=Find<Button>("WindowClose");
+            closeButton.ToolTip=close;System.Windows.Automation.AutomationProperties.SetName(closeButton,close);
+            UpdateWindowState();
+            ApplyDirectionLayout();
+        }
+
+        private void ApplyDirectionLayout()
+        {
+            bool rtl=Localization.IsRightToLeft;
+            System.Windows.FlowDirection direction=rtl?System.Windows.FlowDirection.RightToLeft:System.Windows.FlowDirection.LeftToRight;
+            var body=Find<Grid>("BodyGrid");
+            var main=Find<Grid>("MainPanel");
+            var help=Find<StackPanel>("Help");
+            body.FlowDirection=main.FlowDirection=help.FlowDirection=direction;
+            if(rtl){
+                body.ColumnDefinitions[0].Width=new GridLength(1,GridUnitType.Star);
+                body.ColumnDefinitions[1].Width=new GridLength(90);
+                body.ColumnDefinitions[2].Width=new GridLength(735);
+                Grid.SetColumn(main,2);Grid.SetColumn(help,0);
+            }else{
+                body.ColumnDefinitions[0].Width=new GridLength(735);
+                body.ColumnDefinitions[1].Width=new GridLength(90);
+                body.ColumnDefinitions[2].Width=new GridLength(1,GridUnitType.Star);
+                Grid.SetColumn(main,0);Grid.SetColumn(help,2);
+            }
+            var brand=Find<StackPanel>("BrandPanel");
+            var tools=Find<StackPanel>("HeaderTools");
+            brand.FlowDirection=tools.FlowDirection=direction;
+            brand.HorizontalAlignment=rtl?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            tools.HorizontalAlignment=rtl?HorizontalAlignment.Left:HorizontalAlignment.Right;
+            var navigation=Find<StackPanel>("Navigation");
+            var tabs=Find<StackPanel>("Tabs");
+            var actions=Find<WrapPanel>("Actions");
+            navigation.FlowDirection=tabs.FlowDirection=actions.FlowDirection=direction;
+            navigation.HorizontalAlignment=rtl?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            tabs.HorizontalAlignment=rtl?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            actions.HorizontalAlignment=rtl?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            var heading=Find<DockPanel>("Heading");
+            heading.FlowDirection=direction;
+            var title=Find<TextBlock>("Title");
+            var context=Find<TextBlock>("Context");
+            title.TextAlignment=rtl?TextAlignment.Right:TextAlignment.Left;
+            context.TextAlignment=rtl?TextAlignment.Left:TextAlignment.Right;
+            context.Margin=rtl?new Thickness(0,0,16,0):new Thickness(16,0,0,0);
+            var helpTitle=Find<TextBlock>("HelpTitle");
+            var helpText=Find<TextBlock>("HelpText");
+            helpTitle.TextAlignment=helpText.TextAlignment=rtl?TextAlignment.Right:TextAlignment.Left;
+            var footer=Find<DockPanel>("Footer");
+            footer.FlowDirection=direction;
+            var play=Find<Button>("Play");
+            var secondary=Find<Button>("Secondary");
+            var status=Find<Button>("Status");
+            DockPanel.SetDock(play,rtl?Dock.Left:Dock.Right);
+            DockPanel.SetDock(secondary,rtl?Dock.Left:Dock.Right);
+            status.HorizontalAlignment=rtl?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            play.FlowDirection=secondary.FlowDirection=status.FlowDirection=direction;
+            play.Margin=rtl?new Thickness(6,0,28,0):new Thickness(28,0,6,0);
         }
         private static readonly Brush Dark=new SolidColorBrush(Color.FromRgb(40,23,46));
         private static readonly Brush Line=new SolidColorBrush(Color.FromArgb(75,255,255,255));
@@ -274,10 +347,10 @@ namespace SixLauncher
             Find<WrapPanel>("Actions").Children.Clear();entries.Clear();
             var nav=Panel("Navigation");
             nav.Children.Add(Shortcut("Q",-1));
-            for(int i=0;i<Pages.Length;i++){int j=i;Tab(Pages[i],i==page,()=>Go(j),true);}
+            for(int i=0;i<PageCount;i++){int j=i;Tab(PageName(i),i==page,()=>Go(j),true);}
             nav.Children.Add(Shortcut("E",1));
             var title=Find<TextBlock>("Title");
-            title.Text=Pages[page].ToUpperInvariant();
+            title.Text=PageName(page).ToUpperInvariant();
             title.FontSize=front?74:30;title.RenderTransform=new SkewTransform(front?-9:0,0,0,44);
             title.Margin=new Thickness(front?7:0,0,0,0);
             Find<DockPanel>("Heading").Margin=front?new Thickness(0,17,0,27):new Thickness(0,0,0,15);
@@ -285,7 +358,7 @@ namespace SixLauncher
             Find<StackPanel>("Help").Visibility=front?Visibility.Hidden:Visibility.Visible;
             BuildPage();
             var scroll=Find<ScrollViewer>("Scroll");
-            scroll.MaxHeight=page==2?316:front?288:383;
+            scroll.MaxHeight=(page==2||page==7)?316:front?288:383;
             Panel("Tabs").Margin=new Thickness(0,0,0,page==2?14:0);
             for(int i=0;i<entries.Count;i++) DrawRow(i);
             Highlight(Math.Min(selected,entries.Count-1));

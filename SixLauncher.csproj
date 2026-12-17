@@ -16,6 +16,7 @@
     <Compile Include="src/Core/**/*.cs" />
     <Compile Include="src/UI/**/*.cs" />
     <Compile Include="src/Avalonia/**/*.cs" />
+    <EmbeddedResource Include="src/Locales/*.json" LogicalName="SixLauncher.Locales.%(Filename)%(Extension)" />
     <AvaloniaResource Include="src/Assets/SixLauncher.ico" Link="Assets/SixLauncher.ico" />
     <AvaloniaResource Include="src/Assets/Home.png" Link="Assets/Home.png" />
     <AvaloniaResource Include="src/Assets/Menu.png" Link="Assets/Menu.png" />

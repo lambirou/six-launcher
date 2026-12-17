@@ -34,6 +34,8 @@ namespace SixLauncher
     {
         public int Engine;
         public string Game;
+        public string Language = "";
+        public bool AutoArchiveSaves;
         public List<PlayerProfile> Profiles = new List<PlayerProfile>();
         public Dictionary<string,string> Active = new Dictionary<string,string>();
         public Dictionary<string,string> Builds = new Dictionary<string,string>();
@@ -66,7 +68,8 @@ namespace SixLauncher
                 previous = File.ReadAllBytes(statePath);
                 State = Deserialize<SprintState>(Encoding.UTF8.GetString(previous));
                 if (State == null || State.Engine < 0 || State.Engine > 3 || State.Profiles == null || State.Active == null ||
-                    State.History == null || State.Builds == null) throw new InvalidDataException("Configuration SixLauncher illisible : " + statePath);
+                    State.History == null || State.Builds == null)
+                    throw new InvalidDataException(Localization.Format("error.configUnreadable", statePath));
             }
             else State = new SprintState();
         }
@@ -94,12 +97,12 @@ namespace SixLauncher
 
         public PlayerProfile Restore(string file)
         {
-            if (new FileInfo(file).Length > 262144) throw new InvalidDataException("Profil trop volumineux.");
+            if (new FileInfo(file).Length > 262144) throw new InvalidDataException(Localization.T("error.profileTooLarge"));
             var item = Deserialize<PlayerProfile>(File.ReadAllText(file));
             if (item == null || item.Engine < 0 || item.Engine > 3 || String.IsNullOrWhiteSpace(item.Name) ||
                 item.Values == null || item.Keys == null || String.IsNullOrWhiteSpace(item.Hardware) ||
                 item.Values.Any(p=>p.Value == null || p.Value.IndexOfAny(new[]{'\r','\n','\0'}) >= 0))
-                throw new InvalidDataException("Sauvegarde de profil invalide.");
+                throw new InvalidDataException(Localization.T("error.invalidProfileBackup"));
             LarpPackage.ValidateBindings(item.Keys.Where(k=>!String.IsNullOrWhiteSpace(k.Value)).ToDictionary(k=>k.Key,k=>k.Value));
             return item;
         }
@@ -107,14 +110,14 @@ namespace SixLauncher
         public string LogPath(RunRecord run)
         {
             Guid id;
-            if (!Guid.TryParseExact(run.LogId,"N",out id)) throw new InvalidDataException("Journal inconnu.");
+            if (!Guid.TryParseExact(run.LogId,"N",out id)) throw new InvalidDataException(Localization.T("error.unknownLog"));
             return Path.Combine(Root,"logs",id.ToString("N")+".log");
         }
 
         public void Record(RunRecord item)
         {
             item.LogId = Guid.NewGuid().ToString("N");
-            item.Date = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
+            item.Date = Localization.FormatDate(DateTime.Now);
             State.History.Insert(0,item);
             if (State.History.Count > 300) State.History.RemoveAt(300);
             var file = LogPath(item);
