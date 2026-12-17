@@ -4,7 +4,7 @@
 
 Choisis l’archive correspondant à ton système dans les [releases GitHub](https://github.com/lambirou/six-launcher/releases). Chaque archive inclut .NET et les bibliothèques Avalonia du lanceur. Les moteurs et le dossier du jeu se configurent séparément.
 
-Le dépôt Git reste à la racine du projet. Les exécutables, publications et archives générés sont déposés dans `dist/`, avec le fichier de configuration suivi `dist/six-launcher.ini`.
+Le dépôt Git reste à la racine du projet. Tout le code source, les interfaces WPF et Avalonia ainsi que le projet .NET sont regroupés dans `src/`. Les exécutables, publications et archives générés sont déposés dans `dist/`, avec le fichier de configuration suivi `dist/six-launcher.ini`.
 
 | Système | Archive | Ouvrir |
 | --- | --- | --- |
@@ -35,8 +35,8 @@ Sur Mac et Linux, les écrans de gestion et le diagnostic des paquets Windows re
 ### Construire et tester la version Avalonia
 
 ```powershell
-dotnet publish desktop/SixLauncher.csproj -c Release -r win-x64 --self-contained -o dist/win-x64
-python desktop/package.py dist/win-x64 win-x64 3.0.0-preview.2
+dotnet publish src/SixLauncher.csproj -c Release -r win-x64 --self-contained -o dist/win-x64
+python src/package.py dist/win-x64 win-x64 3.0.0-preview.2
 ```
 
 Remplace `win-x64` par le RID cible. La publication et l’exécutable sont déposés dans `dist/<rid>/`, puis le script produit l’archive et son empreinte SHA-256 dans `dist/`. Exécute le lanceur autonome avec `--smoke-test` depuis une session graphique pour vérifier les huit écrans à plusieurs largeurs, les quatre moteurs factices, la persistance de l’état et l’import ZIP. Sur Mac, l’exécutable est dans `SixLauncher.app/Contents/MacOS/`. GitHub Actions construit les cinq cibles et prépare un brouillon sur les tags de version.
