@@ -43,8 +43,10 @@ def bundle_mac(source, target, version):
 def portable_layout(staging):
     """Add the files every release archive must contain, as modelled by
     dist/SixLauncher-Archive-Sample: the default engine selector plus the
-    empty engine and state folders preserved by their Git placeholders."""
+    empty engine and state folders preserved by their Git placeholders, and
+    the GNU GPL v3 license text."""
     shutil.copy2(ROOT / "dist" / "six-launcher.ini", staging / "six-launcher.ini")
+    shutil.copy2(ROOT / "LICENSE", staging / "LICENSE")
     for folder in PORTABLE_FOLDERS:
         target = staging / folder
         target.mkdir()

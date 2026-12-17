@@ -16,7 +16,7 @@ Run commands from the repository root. For Avalonia, install the .NET 10 SDK and
 
 ## Release Archives
 
-Every release archive must extract to a `six-launcher` folder containing the launcher files, `six-launcher.ini`, and the empty `apps/` and `data/` folders, as modelled by `dist/SixLauncher-Archive-Sample`. [package.py](package.py) builds those archives from a publish directory; `package-windows.ps1` publishes, smoke-tests and packages the Windows build.
+Every release archive must extract to a `six-launcher` folder containing the launcher files, `six-launcher.ini`, the `LICENSE` file, and the empty `apps/` and `data/` folders, as modelled by `dist/SixLauncher-Archive-Sample`. [package.py](package.py) builds those archives from a publish directory; `package-windows.ps1` publishes, smoke-tests and packages the Windows build.
 
 ## Coding Style
 
