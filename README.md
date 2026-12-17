@@ -5,7 +5,7 @@
 <h1 align="center">SixLauncher</h1>
 
 <p align="center">
-  <strong>Four engines. One launcher. Keep your settings when you switch builds.</strong>
+  <strong>One launcher. All engines. Keep your settings when you switch builds.</strong>
 </p>
 
 <p align="center">
@@ -15,14 +15,14 @@
   <a href="#contributing">Contribute</a>
 </p>
 
-SixLauncher brings **LARP AMD, LarpCity, Vodka and Vodka RDNA** together. Compare graphics profiles, install engine builds side by side and switch back to a working setup without rebuilding your configuration.
+SixLauncher brings **LARP AMD, LarpCity, Vodka Vodka RDNA and Others** together. Compare graphics profiles, install engine builds side by side and switch back to a working setup without rebuilding your configuration.
 
 ![SixLauncher home screen with engine selection, active profile and launch controls](docs/screenshots/wpf-home.png)
 
-*SixLauncher 2 for Windows (WPF) · Home screen with the game title blurred.*
+_SixLauncher 2 for Windows (WPF) · Home screen with the game title blurred._
 
-| Profiles | Graphics settings |
-| --- | --- |
+| Profiles                                                                                                         | Graphics settings                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | [![Duplicate an existing Windows profile](docs/screenshots/wpf-profiles.png)](docs/screenshots/wpf-profiles.png) | [![Adjust console and display settings on Windows](docs/screenshots/wpf-settings.png)](docs/screenshots/wpf-settings.png) |
 
 <details>
@@ -39,13 +39,13 @@ SixLauncher brings **LARP AMD, LarpCity, Vodka and Vodka RDNA** together. Compar
 
 Choose the archive ending in the suffix below from [GitHub Releases](https://github.com/lambirou/six-launcher/releases). Extract the entire archive before opening the app.
 
-| Platform | Archive suffix | Open |
-| --- | --- | --- |
-| Windows x64 | `win-x64.zip` | `SixLauncher.exe` |
-| macOS Apple Silicon | `osx-arm64.zip` | `SixLauncher.app` |
-| macOS Intel | `osx-x64.zip` | `SixLauncher.app` |
-| Linux x64 | `linux-x64.tar.gz` | `SixLauncher` |
-| Linux ARM64 | `linux-arm64.tar.gz` | `SixLauncher` |
+| Platform            | Archive suffix       | Open              |
+| ------------------- | -------------------- | ----------------- |
+| Windows x64         | `win-x64.zip`        | `SixLauncher.exe` |
+| macOS Apple Silicon | `osx-arm64.zip`      | `SixLauncher.app` |
+| macOS Intel         | `osx-x64.zip`        | `SixLauncher.app` |
+| Linux x64           | `linux-x64.tar.gz`   | `SixLauncher`     |
+| Linux ARM64         | `linux-arm64.tar.gz` | `SixLauncher`     |
 
 Linux requires an X11 or XWayland desktop session. The macOS preview is a development build. Gatekeeper may block it because it has not been notarized.
 
@@ -64,19 +64,19 @@ If the game closes immediately, open the latest entry in **Historique** (History
 
 The screenshots below show the version 3 interface (Avalonia).
 
-| Profiles | Graphics settings |
-| --- | --- |
+| Profiles                                                                                                        | Graphics settings                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | [![Duplicate or import a profile in SixLauncher](docs/screenshots/profiles.png)](docs/screenshots/profiles.png) | [![Console profile, resolution, frame rate and scaling controls](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
-| Keep a working profile and edit a copy. | Compare Series S and Series X settings. |
+| Keep a working profile and edit a copy.                                                                         | Compare Series S and Series X settings.                                                                                         |
 
 SixLauncher remembers edits immediately. **Appliquer au moteur** (Apply), **Ctrl+S** (**⌘S** on Mac) or **Jouer** writes them to the engine. Profiles are grouped by engine and primary display resolution. Windows also detects the GPU and video memory.
 
-| Goal | What to do |
-| --- | --- |
-| Test a different resolution | Open **Profils**, duplicate **Actuel** (Current), then edit and apply the copy. |
-| Keep changes made in game | Choose **Profils → Reprendre les réglages du moteur** to create a profile from the engine files. |
-| Return to the original build | Choose **Moteurs → Version initiale**. Imported builds stay in separate folders. |
-| Restore settings and key bindings | Open **Sauvegardes**, restore a copy and apply it. Game progress is separate. |
+| Goal                              | What to do                                                                                       |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Test a different resolution       | Open **Profils**, duplicate **Actuel** (Current), then edit and apply the copy.                  |
+| Keep changes made in game         | Choose **Profils → Reprendre les réglages du moteur** to create a profile from the engine files. |
+| Return to the original build      | Choose **Moteurs → Version initiale**. Imported builds stay in separate folders.                 |
+| Restore settings and key bindings | Open **Sauvegardes**, restore a copy and apply it. Game progress is separate.                    |
 
 ### Keyboard and controller
 
@@ -107,12 +107,12 @@ dotnet run --project SixLauncher.csproj
 - **Test keyboard navigation.** Try a compact window. For layout issues, include a screenshot, window dimensions and display scaling.
 - **Work on a macOS or Linux adapter.** Check paths, working directory and launch arguments. Document Series S/X selection, whether gameplay starts, log output and whether the same profile loads after restarting.
 
-| Directory | What lives here |
-| --- | --- |
-| [src/Core](src/Core/) | Engine catalog, hardware detection, profiles and archives |
-| [src/UI](src/UI/) | Shared pages and actions |
+| Directory                     | What lives here                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| [src/Core](src/Core/)         | Engine catalog, hardware detection, profiles and archives                       |
+| [src/UI](src/UI/)             | Shared pages and actions                                                        |
 | [src/Avalonia](src/Avalonia/) | Version 3 desktop interface and [smoke test](src/Avalonia/LauncherSmokeTest.cs) |
-| [src/WPF](src/WPF/) | Legacy Windows interface |
+| [src/WPF](src/WPF/)           | Legacy Windows interface                                                        |
 
 Create a branch in your fork and open a focused pull request. Describe the problem and how you tested the change. Include before-and-after screenshots for visual changes. Keep engine packages, game files and personal data out of the repository.
 
