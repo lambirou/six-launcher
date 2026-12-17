@@ -1,0 +1,294 @@
+{
+  "schema": "sixlauncher-sprint1-fixtures-v1",
+  "avertissement": "Jeu de données synthétique. Aucun nom, identifiant de compte ni octet de sauvegarde réelle n'est recopié. Les chemins et horodatages servent à spécifier les lecteurs et les tests ; ces objets ne sont pas des sauvegardes chargeables par le jeu.",
+  "regles": {
+    "date_de_reference": "horodatage interne de l’enveloppe ASAV (secondes Unix UTC), pas le mtime",
+    "progression": "SARC* uniquement ; Player = profil joueur, SettingsProfileSettings = préférences du titre",
+    "ordre_version": "vN est un numéro de version, jamais une date",
+    "exclusions": [
+      "Player",
+      "SettingsProfileSettings",
+      "storage/GA*",
+      "screenshots/*",
+      "cache/*"
+    ],
+    "incertitude_a_verifier": [
+      "format réel des sauvegardes Vodka/RDNA (aucun fichier observé)",
+      "compatibilité croisée entre moteurs non testée"
+    ]
+  },
+  "cas_sauvegardes": [
+    {
+      "id": "larp_amd_sarc_recent",
+      "moteur": "LARP AMD",
+      "version": "amd-4.7.3",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SARC0000~<hash>/v6/",
+      "type_asav": 1,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-16T21:27:36Z",
+      "mtime_simule": "2026-12-17T08:00:00Z",
+      "resultat_attendu": {
+        "est_partie": true,
+        "selectionnable": true,
+        "rang": 1
+      }
+    },
+    {
+      "id": "larp_amd_sarc_ancien_mtime_recent",
+      "moteur": "LARP AMD",
+      "version": "amd-4.7.3",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SARC0015~<hash>/v2084/",
+      "type_asav": 1,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-16T21:25:08Z",
+      "mtime_simule": "2026-12-18T09:00:00Z",
+      "resultat_attendu": {
+        "est_partie": true,
+        "selectionnable": true,
+        "rang": 2,
+        "raison": "mtime plus récent ignoré au profit du timestamp interne"
+      }
+    },
+    {
+      "id": "larp_amd_preferences_plus_recentes",
+      "moteur": "LARP AMD",
+      "version": "amd-4.7.3",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SettingsProfileSettings~<hash>/v7/",
+      "type_asav": 2,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-16T23:00:00Z",
+      "mtime_simule": "2026-12-16T23:00:00Z",
+      "resultat_attendu": {
+        "est_partie": false,
+        "selectionnable": false,
+        "raison": "préférences du titre"
+      }
+    },
+    {
+      "id": "larp_amd_profil_joueur",
+      "moteur": "LARP AMD",
+      "version": "amd-4.7.3",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/Player~<hash>/v37/",
+      "type_asav": 3,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-16T23:30:00Z",
+      "mtime_simule": "2026-12-16T23:30:00Z",
+      "resultat_attendu": {
+        "est_partie": false,
+        "selectionnable": false,
+        "raison": "profil joueur"
+      }
+    },
+    {
+      "id": "larp_amd_photo_hors_saves",
+      "moteur": "LARP AMD",
+      "version": "amd-4.7.3",
+      "chemin_relatif": "data/7952987A/storage/GA411_0000000000",
+      "type_asav": 5,
+      "fichiers": [
+        "0"
+      ],
+      "timestamp_interne": "2026-12-16T22:00:00Z",
+      "mtime_simule": "2026-12-16T22:00:00Z",
+      "resultat_attendu": {
+        "est_partie": false,
+        "selectionnable": false,
+        "raison": "photo / stockage persistant"
+      }
+    },
+    {
+      "id": "larp_amd_conteneur_incomplet",
+      "moteur": "LARP AMD",
+      "version": "amd-4.7.3",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SARC0099~<hash>/v1/",
+      "type_asav": 1,
+      "fichiers": [
+        "0",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-16T22:10:00Z",
+      "mtime_simule": "2026-12-16T22:10:00Z",
+      "resultat_attendu": {
+        "est_partie": true,
+        "selectionnable": false,
+        "integrite": "incomplète",
+        "raison": "fichier 1 absent"
+      }
+    },
+    {
+      "id": "larp_amd_timestamps_incoherents",
+      "moteur": "LARP AMD",
+      "version": "amd-4.7.3",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SARC0098~<hash>/v1/",
+      "type_asav": 1,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-16T22:20:00Z",
+      "timestamp_fichier1": "2026-12-16T22:21:00Z",
+      "resultat_attendu": {
+        "est_partie": true,
+        "selectionnable": false,
+        "integrite": "métadonnées incohérentes"
+      }
+    },
+    {
+      "id": "larpcity_sarc_avec_blobs",
+      "moteur": "LarpCity AMD",
+      "version": "v1.3.1-amd-rc.4",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SARC0015~<hash>/v1216/",
+      "type_asav": 1,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest",
+        "blobs"
+      ],
+      "blobs_valeur": 2,
+      "timestamp_interne": "2026-12-15T20:11:00Z",
+      "mtime_simule": "2026-12-17T08:00:00Z",
+      "resultat_attendu": {
+        "est_partie": true,
+        "selectionnable": true,
+        "rang": 1
+      }
+    },
+    {
+      "id": "larpcity_sarc_version_faible_plus_recent",
+      "moteur": "LarpCity AMD",
+      "version": "v1.3.1-amd-rc.4",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SARC0002~<hash>/v8/",
+      "type_asav": 1,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-15T21:00:00Z",
+      "mtime_simule": "2026-12-15T21:00:00Z",
+      "resultat_attendu": {
+        "est_partie": true,
+        "selectionnable": true,
+        "rang": 1,
+        "raison": "timestamp plus récent malgré v8 < v1216"
+      }
+    },
+    {
+      "id": "larpcity_sarc_sans_blobs",
+      "moteur": "LarpCity AMD",
+      "version": "v1.3.1-amd-rc.4",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SARC0000~<hash>/v1/",
+      "type_asav": 1,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-14T18:00:00Z",
+      "mtime_simule": "2026-12-14T18:00:00Z",
+      "resultat_attendu": {
+        "est_partie": true,
+        "selectionnable": true,
+        "rang": 2,
+        "raison": "blobs est optionnel"
+      }
+    },
+    {
+      "id": "larpcity_settings_dans_saves",
+      "moteur": "LarpCity AMD",
+      "version": "v1.3.1-amd-rc.4",
+      "chemin_relatif": "data/7952987A/saves/<slot>/<guid>/SettingsProfileSettings~<hash>/v7/",
+      "type_asav": 2,
+      "fichiers": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": "2026-12-16T23:59:00Z",
+      "mtime_simule": "2026-12-16T23:59:00Z",
+      "resultat_attendu": {
+        "est_partie": false,
+        "selectionnable": false,
+        "raison": "préférences du titre"
+      }
+    },
+    {
+      "id": "vodka_aucune_preuve_reelle",
+      "moteur": "Vodka",
+      "version": "0.7.7",
+      "chemin_relatif": "%LOCALAPPDATA%/larp/data/7952987A/saves/<slot>/<guid>/SARC0000~<hash>/vN/",
+      "type_asav": null,
+      "fichiers_attendus": [
+        "0",
+        "1",
+        "manifest"
+      ],
+      "timestamp_interne": null,
+      "resultat_attendu": {
+        "est_partie": null,
+        "selectionnable": false,
+        "raison": "aucun fichier Vodka observé : lecteur à valider sur copie réelle"
+      }
+    },
+    {
+      "id": "vodka_rdna_deux_racines",
+      "moteur": "Vodka RDNA",
+      "version": "1.4.1",
+      "racines_concurrentes": [
+        "apps/vodka-rdna/data/7952987A/saves/<slot>/<guid>/SARC0000~<hash>/vN/",
+        "<dossier-jeu>/data/7952987A/saves/<slot>/<guid>/SARC0000~<hash>/vN/"
+      ],
+      "type_asav": null,
+      "timestamp_interne": null,
+      "resultat_attendu": {
+        "est_partie": null,
+        "selectionnable": false,
+        "raison": "détecter la racine réelle (SixLauncher/play.ps1/lanceur) ; ne pas fusionner silencieusement deux racines"
+      }
+    }
+  ],
+  "compatibilite_a_valider": [
+    {
+      "source": "LARP AMD",
+      "cible": "LarpCity AMD",
+      "statut": "non_testée",
+      "indice": "même enveloppe ASAV v2 et mêmes types ; LarpCity ajoute blobs optionnel"
+    },
+    {
+      "source": "LarpCity AMD",
+      "cible": "LARP AMD",
+      "statut": "non_testée",
+      "indice": "blobs optionnel et versions de jeu différentes"
+    },
+    {
+      "source": "Vodka 0.7.7",
+      "cible": "Vodka RDNA 1.4.1",
+      "statut": "non_testée",
+      "indice": "module xgamesave commun mais bases 0.7.7/0.6.1 et migrations différentes"
+    },
+    {
+      "source": "Vodka / RDNA",
+      "cible": "LARP AMD / LarpCity",
+      "statut": "non_testée",
+      "indice": "ne pas promettre de compatibilité sans chargement puis nouvelle sauvegarde en jeu"
+    }
+  ]
+}
