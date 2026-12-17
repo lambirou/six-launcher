@@ -34,7 +34,7 @@ Sur Mac et Linux, les écrans de gestion et le diagnostic des paquets Windows re
 
 ```powershell
 dotnet publish desktop/SixLauncher.csproj -c Release -r win-x64 --self-contained -o publish
-python desktop/package.py publish win-x64 3.0.0-preview.1
+python desktop/package.py publish win-x64 3.0.0-preview.2
 ```
 
 Remplace `win-x64` par le RID cible. Le script produit l’archive et son empreinte SHA-256. Exécute le lanceur autonome avec `--smoke-test` depuis une session graphique pour vérifier les huit écrans à plusieurs largeurs, les quatre moteurs factices, la persistance de l’état et l’import ZIP. Sur Mac, l’exécutable est dans `SixLauncher.app/Contents/MacOS/`. GitHub Actions construit les cinq cibles et prépare un brouillon sur les tags de version.

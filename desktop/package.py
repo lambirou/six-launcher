@@ -40,11 +40,15 @@ def bundle_mac(source, target, version):
 
 def package(source, runtime, version, output):
     apphost = "SixLauncher.exe" if runtime.startswith("win-") else "SixLauncher"
-    for dependency in (apphost, "SixLauncher.dll", "SixLauncher.runtimeconfig.json"):
+    is_mac = runtime.startswith("osx-")
+    dependencies = (apphost,) if is_mac else (apphost, "SixLauncher.dll", "SixLauncher.runtimeconfig.json")
+    for dependency in dependencies:
         if not (source / dependency).is_file():
             raise SystemExit(f"Fichier de publication manquant : {dependency}")
-    runtime_library = {"win": "coreclr.dll", "linux": "libcoreclr.so", "osx": "libcoreclr.dylib"}
-    if not (source / runtime_library[runtime.split("-")[0]]).is_file():
+    runtime_library = {"win": "coreclr.dll", "linux": "libcoreclr.so"}
+    if is_mac and ((source / apphost).stat().st_size < 10_000_000 or any(source.glob("*.dll"))):
+        raise SystemExit("Le bundle macOS requiert un exécutable autonome à fichier unique.")
+    if not is_mac and not (source / runtime_library[runtime.split("-")[0]]).is_file():
         raise SystemExit("La publication doit embarquer le runtime .NET.")
 
     output.mkdir(parents=True, exist_ok=True)

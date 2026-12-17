@@ -16,4 +16,9 @@
     <AvaloniaResource Include="../src/assets/Home.png" Link="Assets/Home.png" />
     <AvaloniaResource Include="../src/assets/Menu.png" Link="Assets/Menu.png" />
   </ItemGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
 </Project>
