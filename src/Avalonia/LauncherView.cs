@@ -36,7 +36,6 @@ internal sealed partial class Launcher
 
     private readonly WrapPanel navigation = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox compactNavigation = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly string[] pageNames = new string[PageKeys.Length];
     private readonly WrapPanel tabs = new();
     private readonly WrapPanel actions = new();
     private readonly StackPanel rows = new();
@@ -101,11 +100,11 @@ internal sealed partial class Launcher
             Child = new ScrollViewer { Content = helpStack, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
         };
         rowScroll = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        gpu = ActionButton("", () => Go(3));
+        gpu = ActionButton("", () => Go(HardwarePage));
         gpu.FontFamily = View.FontFamily;
         gpu.FontWeight = FontWeight.SemiBold;
         gpu.MaxWidth = 720;
-        secondary = ActionButton("", () => Go(page == 0 ? 5 : 0));
+        secondary = ActionButton("", () => Go(page == 0 ? DiagnosticsPage : 0));
         Compose();
         ApplyLanguage();
         compactNavigation.SelectionChanged += (_, _) =>
@@ -240,7 +239,7 @@ internal sealed partial class Launcher
         };
         secondary.Content = IconLabel(secondary, secondaryLabel.ToUpperInvariant(), page == 0 ? ScanIcon : BackIcon, 20);
         signal.Content = VectorIcon(ready ? ReadyIcon : IssueIcon, 32, Accent);
-        summary.Text = Localization.Format("status.summary", EngineLabel, profile.Name, checks.Count(c => c.Ok), checks.Count);
+        summary.Text = Localization.Format("status.summary", EngineLabel, ProfileLabel, checks.Count(c => c.Ok), checks.Count);
         play.IsEnabled = LaunchSupported;
         status.Text = !LaunchSupported ? Localization.Format("status.launchUnsupported", EngineCatalog.Names[Engine])
             : ready ? Localization.T("status.ready") : Localization.T("status.issues");
@@ -276,7 +275,7 @@ internal sealed partial class Launcher
         var select = ActionButton("", () =>
         {
             Highlight(index);
-            if (page == 4) return;
+            if (page == EnginesPage) return;
             if (row.Activate != null) row.Activate();
             else if (row.Change != null) Adjust(index, 1);
         });
@@ -377,7 +376,7 @@ internal sealed partial class Launcher
     {
         page = (index + PageCount) % PageCount;
         settingSearch = "";
-        selected = page == 4 ? Engine : 0;
+        selected = page == EnginesPage ? Engine : 0;
         group = 0;
         Note("");
         Inspect();
@@ -389,13 +388,18 @@ internal sealed partial class Launcher
     {
         View.Title = Localization.T("app.title", "SixLauncher");
         View.FlowDirection = Localization.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        Display(brand);
         Display(title);
         Display(helpTitle);
         play.FontFamily = DisplayFont;
         secondary.FontFamily = DisplayFont;
         UpdateGraphicsButton();
-        for (int i = 0; i < pageNames.Length; i++) pageNames[i] = PageName(i);
+        var pageNames = Enumerable.Range(0, PageCount).Select(PageName).ToArray();
+        for (int i = 0; i < pageNames.Length; i++)
+        {
+            var button = (Button)navigation.Children[i];
+            button.Content = pageNames[i].ToUpperInvariant();
+            button.FontFamily = DisplayFont;
+        }
         updatingNavigation = true;
         compactNavigation.ItemsSource = pageNames;
         compactNavigation.SelectedIndex = page;

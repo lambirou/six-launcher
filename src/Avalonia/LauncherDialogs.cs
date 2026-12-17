@@ -46,7 +46,7 @@ internal sealed partial class Launcher
     private void Backup()
     {
         store.Snapshot(profile);
-        Go(7);
+        Go(BackupsPage);
         Note(Localization.T("note.profileSaved"));
     }
 
@@ -60,7 +60,7 @@ internal sealed partial class Launcher
         Choose(copy.Engine);
         copy.Hardware = hardware;
         AddProfile(copy.Copy(copy.Name + Localization.T("profile.restoredSuffix")));
-        Go(1);
+        Go(ProfilesPage);
         Note(Localization.T("note.restored"));
     }
 
@@ -140,7 +140,7 @@ internal sealed partial class Launcher
             return;
         SettingsArchive.Import(package, path);
         AddProfile(FromDisk(Localization.T("profile.default.importZip")));
-        Go(1);
+        Go(ProfilesPage);
     });
 
     private void EditBinding(string key, string label, string value) => RunDialog(async () =>
@@ -182,7 +182,7 @@ internal sealed partial class Launcher
         }
         else
             AddProfile(profile.Copy(name));
-        Go(1);
+        Go(ProfilesPage);
     });
 
     private async void RunDialog(Func<Task> work)

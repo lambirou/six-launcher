@@ -101,6 +101,28 @@ namespace SixLauncher
             currentCulture = CultureFor(code);
         }
 
+        private static readonly Lazy<Dictionary<string, string>> ProfileKeys = new(BuildProfileKeys);
+
+        private static Dictionary<string, string> BuildProfileKeys()
+        {
+            var keys = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string code in Supported)
+            {
+                var labels = Load(code);
+                foreach (string preset in new[] { "current", "balanced", "smooth", "details", "recommended" })
+                {
+                    string key = "profile.default." + preset;
+                    if (labels.TryGetValue(key, out string label)) keys[label] = key;
+                }
+            }
+            return keys;
+        }
+
+        public static string ProfileName(string name)
+        {
+            return name != null && ProfileKeys.Value.TryGetValue(name, out string key) ? T(key) : name;
+        }
+
         public static string LanguageLabel(string preference)
         {
             string code = PreferenceCode(preference);

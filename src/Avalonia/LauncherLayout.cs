@@ -57,7 +57,8 @@ internal sealed partial class Launcher
             Fill = Brushes.White
         });
         logo.Child = emblem;
-        Display(brand);
+        brand.FontFamily = LatinDisplayFont;
+        brand.FontWeight = FontWeight.Normal;
         brand.RenderTransform = new SkewTransform(-10, 0);
         brand.VerticalAlignment = VerticalAlignment.Center;
         var drag = new StackPanel
@@ -170,7 +171,7 @@ internal sealed partial class Launcher
         var lines = new StackPanel { Children = { status, summary } };
         Grid.SetColumn(lines, 1);
         info.Children.Add(lines);
-        diagnosticsButton = ActionButton("", () => Go(5));
+        diagnosticsButton = ActionButton("", () => Go(DiagnosticsPage));
         diagnosticsButton.Content = info;
         diagnosticsButton.FontFamily = FontFamily.Default;
         diagnosticsButton.FontWeight = FontWeight.Normal;
@@ -187,7 +188,7 @@ internal sealed partial class Launcher
         play.CornerRadius = default;
         play.RenderTransform = new SkewTransform(-9, 0);
         play.Margin = new Thickness(0, 0, 6, 0);
-        play.Click += (_, _) => Guard(() => { if (checks.All(c => c.Ok)) Play(); else Go(5); });
+        play.Click += (_, _) => Guard(() => { if (checks.All(c => c.Ok)) Play(); else Go(DiagnosticsPage); });
         Grid.SetColumn(play, 2);
         footerGrid.Children.Add(play);
 
@@ -349,10 +350,10 @@ internal sealed partial class Launcher
         title.RenderTransform = front ? new SkewTransform(-9, 0) : null;
         heading.Margin = Compact ? default : front ? new Thickness(7, 17, 0, 27) : new Thickness(0, 0, 0, 15);
         context.IsVisible = !Compact && !front;
-        context.Text = EngineLabel + "    /    " + profile.Name;
+        context.Text = EngineLabel + "    /    " + ProfileLabel;
         help.IsVisible = Compact || !front;
         main.RowDefinitions[2].Height = Compact ? GridLength.Star : GridLength.Auto;
-        rowScroll.MaxHeight = Compact ? double.PositiveInfinity : (page == 2 || page == 7) ? 316 : front ? 288 : 383;
+        rowScroll.MaxHeight = Compact ? double.PositiveInfinity : (page == SettingsPage || page == BackupsPage) ? 316 : front ? 288 : 383;
         tabs.Margin = Compact ? default : new Thickness(0, 0, 0, 14);
         actions.Margin = Compact ? default : new Thickness(0, 13, 0, 0);
     }

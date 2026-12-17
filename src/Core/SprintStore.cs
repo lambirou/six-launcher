@@ -30,7 +30,7 @@ namespace SixLauncher
     {
         public int Engine;
         public string Game;
-        public string Language = "";
+        public string Language = Localization.SystemPreference;
         public bool AutoArchiveSaves;
         public List<PlayerProfile> Profiles = new List<PlayerProfile>();
         public Dictionary<string,string> Active = new Dictionary<string,string>();

@@ -372,7 +372,7 @@ namespace SixLauncher
         {
             var list=Profiles.ToList();
             int i=list.IndexOf(profile);
-            Cycle(Localization.T("profile.label"),profile.Name,HardwareDisplay(hardware)+"\n\n"+Localization.T("profile.help"),
+            Cycle(Localization.T("profile.label"),ProfileLabel,HardwareDisplay(hardware)+"\n\n"+Localization.T("profile.help"),
                 i,list.Count,d=>SelectProfile(list[(i+d+list.Count)%list.Count]));
         }
         private void BuildPage()
@@ -380,24 +380,24 @@ namespace SixLauncher
             switch(page)
             {
                 case 0:
-                    EngineRow();ProfileRow();LanguageRow();
+                    EngineRow();ProfileRow();
                     var items=Sections().First().Settings;
                     Option(items.First(x=>x.Key==(Engine==1?"profile":"resolution")));
                     Option(items.First(x=>x.Key=="rate"));
-                    Tool(Localization.T("action.manageProfiles"),()=>Go(1),PenIcon);
-                    Tool(Localization.T("action.advancedSettings"),()=>Go(2));
+                    Tool(Localization.T("action.manageProfiles"),()=>Go(ProfilesPage),PenIcon);
+                    Tool(Localization.T("action.advancedSettings"),()=>Go(SettingsPage));
                     Tool(Localization.T("action.gameFolder"),Browse);
                     break;
-                case 1:
+                case ProfilesPage:
                     EngineRow();
-                    Row(Localization.T("profile.configuration"),HardwareDisplay(screen),Localization.T("profile.configurationHelp"),()=>Go(3));
+                    Row(Localization.T("profile.configuration"),HardwareDisplay(screen),Localization.T("profile.configurationHelp"),()=>Go(HardwarePage));
                     ProfileRow();
                     Row(Localization.T("profile.duplicate"),Localization.T("value.create"),Localization.T("profile.duplicateHelp"),()=>EditName(false));
-                    Row(Localization.T("profile.rename"),profile.Name,Localization.T("profile.renameHelp"),()=>EditName(true));
-                    Row(Localization.T("profile.fromEngine"),Localization.T("value.import"),Localization.T("profile.fromEngineHelp"),()=>{AddProfile(FromDisk(Localization.T("profile.default.imported")));Go(1);});
-                    Tool(Localization.T("action.edit"),()=>Go(2),PenIcon);Tool(Localization.T("action.applyToEngine"),Apply);Tool(Localization.T("action.save"),Backup,SaveIcon);
+                    Row(Localization.T("profile.rename"),ProfileLabel,Localization.T("profile.renameHelp"),()=>EditName(true));
+                    Row(Localization.T("profile.fromEngine"),Localization.T("value.import"),Localization.T("profile.fromEngineHelp"),()=>{AddProfile(FromDisk(Localization.T("profile.default.imported")));Go(ProfilesPage);});
+                    Tool(Localization.T("action.edit"),()=>Go(SettingsPage),PenIcon);Tool(Localization.T("action.applyToEngine"),Apply);Tool(Localization.T("action.save"),Backup,SaveIcon);
                     break;
-                case 2:
+                case SettingsPage:
                     var groups=Sections().ToArray();
                     if(group>=groups.Length)group=0;
                     for(int i=0;i<groups.Length;i++){int j=i;Tab(Localization.T(groups[i].TitleKey),j==group,()=>ChangeGroup(j),false);}
@@ -407,11 +407,14 @@ namespace SixLauncher
                     {
                         var matches=groups.SelectMany(g=>g.Settings.Where(s=>MatchesSearch(s,query))
                             .Select(s=>new{Setting=s,Section=g.TitleKey})).ToArray();
-                        if(matches.Length==0)Row(Localization.T("search.noResults"),query,Localization.T("search.noResultsHelp"),PromptSearch);
+                        bool languageMatch=Localization.T("language.label").Contains(query,StringComparison.OrdinalIgnoreCase);
+                        if(languageMatch)LanguageRow();
+                        if(matches.Length==0&&!languageMatch)Row(Localization.T("search.noResults"),query,Localization.T("search.noResultsHelp"),PromptSearch);
                         foreach(var match in matches) Option(match.Setting,SettingCatalog.IsAvailable(match.Setting,Engine,package),match.Section);
                     }
                     else
                     {
+                        if(group==0)LanguageRow();
                         var options=groups[group].Settings.ToArray();
                         if(options.Length==0)Row(Localization.T("search.noResults"),query,Localization.T("search.noResultsHelp"),PromptSearch);
                         foreach(var option in options) Option(option,SettingCatalog.IsAvailable(option,Engine,package));
@@ -427,7 +430,7 @@ namespace SixLauncher
                     Tool(Localization.T("action.search"),PromptSearch,ScanIcon);
                     Tool(Localization.T("action.resetSection"),ResetSection,BackIcon);
                     break;
-                case 3:
+                case HardwarePage:
                     var recommendation=profile.Copy(Localization.T("profile.default.recommended"));Recommend(recommendation,0);
                     var v=recommendation.Values;
                     string extra=Engine==1?"":"\n"+v["resolution"]+" · "+v["upscaler"].ToUpperInvariant()+" "+Localization.Choice("upscaler_mode","quality","Qualité");
@@ -436,10 +439,10 @@ namespace SixLauncher
                     Row(Localization.T("hardware.videoMemory"),card.MemoryGB>0?Localization.Format("hardware.memoryValue",card.MemoryGB):Localization.T("hardware.unknown"),Localization.T("hardware.videoMemoryHelp"));
                     Row(Localization.T("hardware.driver"),String.IsNullOrEmpty(card.Driver)?Localization.T("hardware.unknown"):card.Driver,Localization.T("hardware.driverHelp"));
                     Row(Localization.T("hardware.display"),HardwareDisplay(screen),Localization.T("hardware.displayHelp"));
-                    Row(Localization.T("hardware.createRecommended"),Engine==1?"Series "+v["profile"].ToUpperInvariant():v["upscaler"].ToUpperInvariant(),desc,()=>{AddProfile(recommendation);Go(1);});
-                    Tool(Localization.T("action.createRecommended"),()=>{AddProfile(recommendation);Go(1);},PlusIcon);
+                    Row(Localization.T("hardware.createRecommended"),Engine==1?"Series "+v["profile"].ToUpperInvariant():v["upscaler"].ToUpperInvariant(),desc,()=>{AddProfile(recommendation);Go(ProfilesPage);});
+                    Tool(Localization.T("action.createRecommended"),()=>{AddProfile(recommendation);Go(ProfilesPage);},PlusIcon);
                     break;
-                case 4:
+                case EnginesPage:
                     for(int i=0;i<4;i++)
                     {
                         int j=i;var ids=catalog.Installed(i);
@@ -452,33 +455,33 @@ namespace SixLauncher
                     Tool(Localization.T("action.use"),()=>{Choose(selected);Go(0);},CheckIcon);Tool(Localization.T("action.importZip"),Install,PlusIcon);Tool(Localization.T("action.baseVersion"),()=>{Activate(selected,"");Render();},BackIcon);
                     Tool(Localization.T("action.folder"),()=>OpenFolder(catalog.Get(selected,catalog.Active(selected)).Root));
                     break;
-                case 5:
+                case DiagnosticsPage:
                     if(!LaunchSupported)
                         Row(Localization.T("diagnostics.unsupportedTitle"),Localization.T("diagnostics.unsupportedValue"),Localization.T("diagnostics.unsupportedHelp"));
                     foreach(var c in checks)
                         Row(c.Title,c.Ok?Localization.T("diagnostics.present"):Localization.T("diagnostics.check"),c.Info,c==checks[0]?(Action)Browse:null);
                     Row(Localization.T("diagnostics.engineFolder"),EngineCatalog.Names[Engine],package.Root,()=>OpenFolder(package.Root));
-                    Tool(Localization.T("action.recheck"),()=>{Go(5);Note(checks.All(c=>c.Ok)?Localization.T("note.checksPassed"):Localization.T("note.issueDetected"));},ScanIcon);Tool(Localization.T("action.gameFolder"),Browse);
+                    Tool(Localization.T("action.recheck"),()=>{Go(DiagnosticsPage);Note(checks.All(c=>c.Ok)?Localization.T("note.checksPassed"):Localization.T("note.issueDetected"));},ScanIcon);Tool(Localization.T("action.gameFolder"),Browse);
                     if(LaunchSupported&&!package.IsVodka&&package.HasOriginalScript)Tool(Localization.T("action.engineTool"),()=>{EnsureClosed();using(package.StartOriginal()){}});
                     break;
-                case 6:
+                case HistoryPage:
                     if(State.History.Count==0)Row(Localization.T("history.noneTitle"),"",Localization.T("history.noneHelp"));
                     foreach(var run in State.History)
-                        Row(run.Date+"   "+run.Engine,RunResultLabel(run.Result),run.Profile+"\n"+run.Detail+"\n\n"+run.Folder,()=>OpenLog(store.LogPath(run)));
+                        Row(run.Date+"   "+run.Engine,RunResultLabel(run.Result),Localization.ProfileName(run.Profile)+"\n"+run.Detail+"\n\n"+run.Folder,()=>OpenLog(store.LogPath(run)));
                     Tool(Localization.T("action.engineLogs"),()=>OpenFolder(package.LogsDirectory),HistoryIcon);
                     Tool(Localization.T("action.latestLog"),()=>OpenLog(package.PlayLog),HistoryIcon);Tool(Localization.T("action.exportLogs"),()=>Export(true),SaveIcon);
                     break;
-                case 7:
+                case BackupsPage:
                     if(group>1)group=0;
-                    Tab(Localization.T("section.settingsAndCommands"),group==0,()=>ChangeGroup(0),false);
-                    Tab(Localization.T("section.gameSaves"),group==1,()=>ChangeGroup(1),false);
-                    if(group==1){BuildSavesPage();break;}
+                    Tab(Localization.T("section.gameSaves"),group==0,()=>ChangeGroup(0),false);
+                    Tab(Localization.T("section.settingsAndCommands"),group==1,()=>ChangeGroup(1),false);
+                    if(group==0){BuildSavesPage();break;}
                     Row(Localization.T("backups.newBackup"),Localization.T("value.create"),Localization.T("backups.newBackupHelp"),Backup);
                     foreach(string path in store.Backups())
                     {
                         PlayerProfile saved;
                         try{saved=store.Restore(path);}catch(Exception ex){Row(Path.GetFileName(path),Localization.T("backups.unreadable"),ex.Message);continue;}
-                        Row(saved.Name,EngineCatalog.Names[saved.Engine]+" · "+Localization.FormatDate(File.GetLastWriteTime(path)),
+                        Row(Localization.ProfileName(saved.Name),EngineCatalog.Names[saved.Engine]+" · "+Localization.FormatDate(File.GetLastWriteTime(path)),
                             HardwareDisplay(saved.Hardware)+"\n\n"+Localization.T("backups.restoreHelp"),()=>Restore(path));
                     }
                     Tool(Localization.T("action.importProfile"),ImportProfile,CopyIcon);Tool(Localization.T("action.folder"),()=>OpenFolder(Path.Combine(store.Root,"backups")));

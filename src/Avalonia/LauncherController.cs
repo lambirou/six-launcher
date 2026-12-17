@@ -47,7 +47,7 @@ internal sealed partial class Launcher
                 case 512: HandleKey(Key.E); break;
                 case 4096: HandleKey(Key.Enter); break;
                 case 8192: HandleKey(Key.Escape); break;
-                case 16384 when page == 2 && tabs.Children.Count > 0:
+                case 16384 when page == SettingsPage && tabs.Children.Count > 0:
                     Guard(() => ChangeGroup((group + 1) % tabs.Children.Count)); break;
                 case 32768 when LaunchSupported: Guard(Play); break;
             }

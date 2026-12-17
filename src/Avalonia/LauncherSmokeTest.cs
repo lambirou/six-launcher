@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -38,6 +39,21 @@ internal sealed partial class Launcher
         var resourceErrors = Localization.ValidateResources();
         Require(resourceErrors.Count == 0, "Catalogues de langue incomplets : " + string.Join("; ", resourceErrors));
         Require(Localization.ResolveCode("unknown-language") == "en", "Langue inconnue non ramenée à l’anglais");
+        Require(State.Language == Localization.SystemPreference && Localization.CurrentCode == Localization.DetectSystemLanguage(),
+            "Le premier lancement doit suivre la langue du système.");
+        var originalCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
+            Require(Localization.ResolveCode(State.Language) == "fr", "Le mode système doit suivre le français.");
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es-ES");
+            Require(Localization.ResolveCode(State.Language) == "es" && Localization.ResolveCode("fr") == "fr",
+                "Seul le mode système doit suivre un changement de langue du système.");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
         Require(Avalonia.Media.FontManager.Current.TryGetGlyphTypeface(new Avalonia.Media.Typeface(Anton), out var font)
             && font.FamilyName == "Anton", "Police Anton embarquée introuvable");
         var fixture = Path.Combine(Path.GetDirectoryName(store.Root), "fixture game");
@@ -68,13 +84,17 @@ internal sealed partial class Launcher
             {
                 Go(pageIndex);
                 Require(entries.Count > 0, "Page vide : " + PageName(pageIndex));
+                if (pageIndex == 1)
+                    Require(PageName(1) == Localization.T("page.engines") && selected == Engine &&
+                        entries.Select(entry => entry.Title).SequenceEqual(EngineCatalog.Names),
+                        "Le deuxième onglet doit afficher les moteurs et sélectionner le moteur actif.");
                 Require(play.IsEnabled == OperatingSystem.IsWindows(), "Disponibilité de Jouer incorrecte");
                 VerifyLayout(1440, 810, false);
                 VerifyLayout(1180, 780, false);
                 VerifyLayout(390, 620, true);
                 VerifyLayout(340, 480, true);
                 VerifyLayout(1320, 743, false);
-                if (pageIndex == 2 || pageIndex == 7) VerifyTabs();
+                if (pageIndex == SettingsPage || pageIndex == BackupsPage) VerifyTabs();
             }
             ApplyProfile();
             Require(File.Exists(Path.Combine(initial.Root, "game-dir.txt")), "Réglages non appliqués");
@@ -91,26 +111,38 @@ internal sealed partial class Launcher
             SetLanguage(code);
             Render();
             Require(Localization.CurrentCode == code, "Langue active incorrecte : " + code);
+            Require(Localization.ProfileName("Conseillé") == Localization.T("profile.default.recommended")
+                && Localization.ProfileName("Mon profil 42") == "Mon profil 42", "Nom de profil incorrect en " + code);
             Require(Engine == activeEngine && profile.Name == activeProfile, "Profil ou moteur perdu au changement de langue : " + code);
             Require(View.FlowDirection == (Localization.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight),
                 "Direction de texte incorrecte : " + code);
             Require(title.FlowDirection == View.FlowDirection && helpText.FlowDirection == View.FlowDirection,
                 "Direction de texte non propagée : " + code);
             Require(!Localization.UsesComplexScript || DisplayFont == FontFamily.Default, "Police de repli absente : " + code);
+            Require(brand.FontFamily == LatinDisplayFont, "La police de SIXLAUNCHER a changé en " + code);
             for (int pageIndex = 0; pageIndex < PageCount; pageIndex++)
             {
                 Go(pageIndex);
                 Require(entries.Count > 0, "Page vide en " + code + " : " + PageName(pageIndex));
+                Require(((Button)navigation.Children[pageIndex]).Content as string == PageName(pageIndex).ToUpperInvariant()
+                    && compactNavigation.SelectedItem as string == PageName(pageIndex), "Navigation non traduite en " + code);
+                if (pageIndex == 0)
+                    Require(entries.All(e => e.Title != Localization.T("language.label")), "Langue encore présente sur l’accueil");
+                if (pageIndex == SettingsPage)
+                    Require(entries[0].Title == Localization.T("language.label"), "Langue absente du début des réglages");
                 VerifyLayout(1440, 810, false);
                 VerifyLayout(390, 620, true);
                 VerifyLayout(340, 480, true);
-                if (pageIndex == 2 || pageIndex == 7) VerifyTabs();
+                if (pageIndex == SettingsPage || pageIndex == BackupsPage) VerifyTabs();
             }
         }
 
+        Go(SettingsPage);
+        Require(HandleKey(Avalonia.Input.Key.E) && page == BackupsPage && PageName(page) == Localization.T("page.backups"),
+            "Sauvegardes doit suivre Réglages dans la navigation.");
         SetLanguage("fr");
-        Go(0);
-        Adjust(2, 1);
+        Go(SettingsPage);
+        Adjust(0, 1);
         Require(State.Language == "es", "Sélecteur de langue non cyclique");
         Require(profile.Name == activeProfile, "Profil perdu après le sélecteur de langue");
         SetLanguage("ar");
@@ -118,7 +150,10 @@ internal sealed partial class Launcher
         selected = 0;
         Require(HandleKey(Avalonia.Input.Key.Down) && selected == 1, "Navigation clavier descendante en arabe");
         Require(HandleKey(Avalonia.Input.Key.Up) && selected == 0, "Navigation clavier montante en arabe");
-        Require(HandleKey(Avalonia.Input.Key.E) && page == 1 && HandleKey(Avalonia.Input.Key.Q) && page == 0, "Navigation par onglets en arabe");
+        Require(HandleKey(Avalonia.Input.Key.E) && page == EnginesPage &&
+            HandleKey(Avalonia.Input.Key.E) && page == ProfilesPage &&
+            HandleKey(Avalonia.Input.Key.Q) && page == EnginesPage &&
+            HandleKey(Avalonia.Input.Key.Q) && page == 0, "Navigation Accueil, Moteurs, Profils en arabe");
         SetLanguage("ar");
         Render();
 
@@ -364,10 +399,15 @@ internal sealed partial class Launcher
     {
         int count = tabs.Children.Count;
         Require(count > 0, "Aucun sous-onglet sur " + PageName(page));
+        if (page == BackupsPage)
+            Require(count == 2 && group == 0, "Les sauvegardes doivent s’ouvrir sur le premier des deux onglets.");
         for (int index = 0; index < count; index++)
         {
             ChangeGroup(index);
             Require(entries.Count > 0, "Sous-onglet vide : " + PageName(page) + " / " + index);
+            if (page == BackupsPage)
+                Require((entries[0].Title == Localization.T("backups.newBackup")) == (index == 1),
+                    "Parties doit précéder Réglages et commandes dans les sauvegardes.");
             VerifyLayout(1440, 810, false);
             VerifyLayout(390, 620, true);
         }

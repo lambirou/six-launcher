@@ -10,8 +10,16 @@ namespace SixLauncher
 {
     internal sealed partial class Launcher
     {
+        private const int EnginesPage = 1;
+        private const int ProfilesPage = 2;
+        private const int SettingsPage = 3;
+        private const int BackupsPage = 4;
+        private const int HardwarePage = 5;
+        private const int DiagnosticsPage = 6;
+        private const int HistoryPage = 7;
+
         private static readonly string[] PageKeys =
-            { "page.home", "page.profiles", "page.settings", "page.hardware", "page.engines", "page.diagnostics", "page.history", "page.backups" };
+            { "page.home", "page.engines", "page.profiles", "page.settings", "page.backups", "page.hardware", "page.diagnostics", "page.history" };
         private static int PageCount { get { return PageKeys.Length; } }
         private static string PageName(int index) { return Localization.T(PageKeys[index]); }
         private bool LaunchSupported { get { return LaunchAvailability.IsSupported(Engine); } }
@@ -29,6 +37,16 @@ namespace SixLauncher
             if (value == "failed" || value == "Échec") return Localization.T("history.result.failed");
             return value;
         }
+        private string ProfileLabel
+        {
+            get
+            {
+                string label = Localization.ProfileName(profile.Name);
+                return label != profile.Name && Profiles.Any(p => p != profile && Localization.ProfileName(p.Name) == label)
+                    ? profile.Name : label;
+            }
+        }
+
         private void LanguageRow()
         {
             string[] codes = Localization.PreferenceCodes;
@@ -165,7 +183,7 @@ namespace SixLauncher
         private void Apply()
         {
             EnsureClosed();Inspect();
-            if(!checks.All(c=>c.Ok)){Go(5);Note(Localization.T("note.checkIssues"));return;}
+            if(!checks.All(c=>c.Ok)){Go(DiagnosticsPage);Note(Localization.T("note.checkIssues"));return;}
             store.Save();ApplyProfile();Note(Localization.T("note.settingsApplied"));
         }
         private void Play()
@@ -176,7 +194,7 @@ namespace SixLauncher
             if(!checks.All(c=>c.Ok))
             {
                 item.Result="blocked";item.Detail=String.Join("\n",checks.Where(c=>!c.Ok).Select(c=>c.Info));
-                Go(5);Highlight(checks.FindIndex(c=>!c.Ok));store.Record(item);return;
+                Go(DiagnosticsPage);Highlight(checks.FindIndex(c=>!c.Ok));store.Record(item);return;
             }
             try
             {
