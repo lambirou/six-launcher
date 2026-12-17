@@ -40,7 +40,7 @@ Linux requires an X11 or XWayland desktop session. The macOS preview is a develo
 
 ## Quick start
 
-The interface follows the system display language when it is supported. You can override it from **Accueil → Langue de l’interface** (Home → Interface language). English, French, Spanish, Portuguese (Brazil), Simplified Chinese and Arabic are available, with a right-to-left layout for Arabic. A manual choice is saved by SixLauncher without changing your game profiles. The labels below use the French interface with English in parentheses.
+The interface follows the system display language when it is supported. You can override it from **Réglages → Langue de l’interface** (Settings → Interface language). English, French, Spanish, Portuguese (Brazil), Simplified Chinese and Arabic are available, with a right-to-left layout for Arabic. A manual choice is saved by SixLauncher without changing your game profiles. The labels below use the French interface with English in parentheses.
 
 1. Open **Moteurs** (Engines), select an engine and choose **Importer un ZIP**. Pick a trusted local archive and confirm activation. You can also open the engine folder and install your package manually.
 2. On **Accueil** (Home), check your engine and profile. Select **Dossier du jeu** and choose the folder containing `game_scarlett_master.exe`.
