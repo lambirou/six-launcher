@@ -16,12 +16,23 @@ RUNTIMES = ("win-x64", "osx-arm64", "osx-x64", "linux-x64", "linux-arm64")
 ROOT = Path(__file__).resolve().parent
 STAGING_NAME = "six-launcher"
 PORTABLE_FOLDERS = ("apps", "data")
+SELECTOR = "six-launcher.ini"
+
+
+def copy_publish(source, target):
+    def ignore(directory, names):
+        excluded = shutil.ignore_patterns("*.pdb")(directory, names)
+        if Path(directory) == source:
+            excluded.update(name for name in names if name.lower() in (*PORTABLE_FOLDERS, SELECTOR))
+        return excluded
+
+    shutil.copytree(source, target, dirs_exist_ok=True, ignore=ignore)
 
 
 def bundle_mac(source, target, version):
     app = target / "SixLauncher.app"
     contents = app / "Contents"
-    shutil.copytree(source, contents / "MacOS")
+    copy_publish(source, contents / "MacOS")
     (contents / "MacOS/SixLauncher").chmod(0o755)
     with (contents / "Info.plist").open("wb") as stream:
         plistlib.dump(
@@ -41,16 +52,13 @@ def bundle_mac(source, target, version):
 
 
 def portable_layout(staging):
-    """Add the files every release archive must contain, as modelled by
-    dist/SixLauncher-Archive-Sample: the default engine selector plus the
-    empty engine and state folders preserved by their Git placeholders, and
-    the GNU GPL v3 license text."""
-    shutil.copy2(ROOT / "dist" / "six-launcher.ini", staging / "six-launcher.ini")
+    """Generate portable defaults independently of any local installation."""
+    (staging / SELECTOR).write_text("larp-amd\n", encoding="utf-8", newline="\n")
     shutil.copy2(ROOT / "LICENSE", staging / "LICENSE")
     for folder in PORTABLE_FOLDERS:
         target = staging / folder
         target.mkdir()
-        shutil.copy2(ROOT / folder / ".gitignore", target / ".gitignore")
+        (target / ".gitignore").write_text("*\n!.gitignore\n", encoding="utf-8", newline="\n")
 
 
 def package(source, runtime, version, output):
@@ -80,7 +88,7 @@ def package(source, runtime, version, output):
             bundle_mac(source, staging, version)
             shutil.copy2(ROOT / "src/Assets/Anton/OFL.txt", staging / "Anton-OFL.txt")
         else:
-            shutil.copytree(source, staging, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.pdb"))
+            copy_publish(source, staging)
             if runtime.startswith("win-"):
                 (staging / apphost).replace(staging / "six-launcher.exe")
             if is_linux:
