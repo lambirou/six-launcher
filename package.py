@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 RUNTIMES = ("win-x64", "osx-arm64", "osx-x64", "linux-x64", "linux-arm64")
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent
 
 
 def bundle_mac(source, target, version):

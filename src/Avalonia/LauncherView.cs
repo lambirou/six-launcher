@@ -155,7 +155,7 @@ internal sealed partial class Launcher
         {
             if (File.Exists(Path.Combine(directory.FullName, "dist", "six-launcher.ini")) &&
                 (File.Exists(Path.Combine(directory.FullName, "build.ps1")) ||
-                 File.Exists(Path.Combine(directory.FullName, "src", "SixLauncher.csproj"))))
+                 File.Exists(Path.Combine(directory.FullName, "SixLauncher.csproj"))))
                 return directory.FullName;
         }
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,

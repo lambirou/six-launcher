@@ -5,17 +5,20 @@
     <AssemblyName>SixLauncher</AssemblyName>
     <Version>3.0.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>Assets/SixLauncher.ico</ApplicationIcon>
-    <BaseOutputPath>$(MSBuildThisFileDirectory)../dist/</BaseOutputPath>
+    <ApplicationIcon>src/Assets/SixLauncher.ico</ApplicationIcon>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)dist/</BaseOutputPath>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="System.Management" Version="10.0.16" />
-    <Compile Remove="WPF/**/*.cs" />
-    <AvaloniaResource Include="Assets/SixLauncher.ico" Link="Assets/SixLauncher.ico" />
-    <AvaloniaResource Include="Assets/Home.png" Link="Assets/Home.png" />
-    <AvaloniaResource Include="Assets/Menu.png" Link="Assets/Menu.png" />
+    <Compile Include="src/Core/**/*.cs" />
+    <Compile Include="src/UI/**/*.cs" />
+    <Compile Include="src/Avalonia/**/*.cs" />
+    <AvaloniaResource Include="src/Assets/SixLauncher.ico" Link="Assets/SixLauncher.ico" />
+    <AvaloniaResource Include="src/Assets/Home.png" Link="Assets/Home.png" />
+    <AvaloniaResource Include="src/Assets/Menu.png" Link="Assets/Menu.png" />
   </ItemGroup>
   <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
     <PublishSingleFile>true</PublishSingleFile>

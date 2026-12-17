@@ -104,7 +104,7 @@ namespace SixLauncher
             string git = Path.Combine(directory, ".git");
             return Directory.Exists(git) || File.Exists(git)
                 || File.Exists(Path.Combine(directory, "build.ps1"))
-                || File.Exists(Path.Combine(directory, "src", "SixLauncher.csproj"));
+                || File.Exists(Path.Combine(directory, "SixLauncher.csproj"));
         }
         public string Version()
         {

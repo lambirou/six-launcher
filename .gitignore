@@ -5,5 +5,5 @@
 /dist/*
 !/dist/six-launcher.ini
 /.build-cache/
-/src/obj/
-/src/__pycache__/
+/obj/
+/__pycache__/
