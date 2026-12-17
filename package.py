@@ -63,6 +63,7 @@ def package(source, runtime, version, output):
         shutil.copy2(ROOT / "README.md", staging)
         if runtime.startswith("osx-"):
             bundle_mac(source, staging, version)
+            shutil.copy2(ROOT / "src/Assets/Anton/OFL.txt", staging / "Anton-OFL.txt")
         else:
             shutil.copytree(source, staging, dirs_exist_ok=True)
             if is_linux:

@@ -8,6 +8,8 @@ internal sealed partial class Launcher
 {
     internal void VerifyDesktop()
     {
+        Require(Avalonia.Media.FontManager.Current.TryGetGlyphTypeface(new Avalonia.Media.Typeface(Anton), out var font)
+            && font.FamilyName == "Anton", "Police Anton embarquée introuvable");
         var fixture = Path.Combine(Path.GetDirectoryName(store.Root), "fixture game");
         Directory.CreateDirectory(fixture);
         File.WriteAllText(Path.Combine(fixture, "game_scarlett_master.exe"), "Fixture");
@@ -37,9 +39,11 @@ internal sealed partial class Launcher
                 Go(pageIndex);
                 Require(entries.Count > 0, "Page vide : " + Pages[pageIndex]);
                 Require(play.IsEnabled == OperatingSystem.IsWindows(), "Disponibilité de Jouer incorrecte");
+                VerifyLayout(1440, 810, false);
                 VerifyLayout(1180, 780, false);
                 VerifyLayout(390, 620, true);
                 VerifyLayout(340, 480, true);
+                VerifyLayout(1320, 743, false);
             }
             ApplyProfile();
             Require(File.Exists(Path.Combine(initial.Root, "game-dir.txt")), "Réglages non appliqués");
@@ -58,14 +62,27 @@ internal sealed partial class Launcher
 
     private void VerifyLayout(int width, int height, bool compact)
     {
-        SetLayout(width);
+        SetLayout(width, height);
         var content = (Control)View.Content;
         content.Measure(new Size(width, height));
         content.Arrange(new Rect(0, 0, width, height));
+        content.UpdateLayout();
         Require(compactNavigation.IsVisible == compact && navigation.IsVisible != compact,
             "Navigation inadaptée à " + width);
         Require(Grid.GetRow(help) == (compact ? 1 : 0) && Grid.GetColumn(help) == (compact ? 0 : 1),
             "Aide mal positionnée à " + width);
+        Require(help.IsVisible == (compact || page != 0) && context.IsVisible == (!compact && page != 0),
+            "Visibilité du panneau d’aide ou du contexte incorrecte");
+        Require(faces.Count == entries.Count && faces[selected].Surface.Background == Selection,
+            "Sélection perdue au redimensionnement");
+        if (!compact)
+        {
+            Require(surface.Bounds.Size == new Size(1440, 810) && main.Bounds.Width == 735,
+                "Grille de référence incorrecte");
+            Require(actions.Bounds.Bottom <= main.Bounds.Height + 1,
+                "Actions hors écran sur " + Pages[page] + " : " + actions.Bounds.Bottom + "/" + main.Bounds.Height);
+            Require(Math.Abs(faces[0].Surface.Bounds.Height - (page == 0 ? 66 : 62)) < 1, "Hauteur de ligne incorrecte : " + faces[0].Surface.Bounds);
+        }
         Require(rowScroll.Bounds.Height >= 32 && play.Bounds.Width > 0,
             "Contenu masqué à " + width + " × " + height + " sur " + Pages[page] +
             " (liste : " + rowScroll.Bounds.Height + ")");

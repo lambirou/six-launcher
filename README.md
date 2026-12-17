@@ -169,3 +169,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\package-windows.ps1 -V
 The script builds and tests the executable, then writes a ZIP and SHA-256 checksum to `dist/`. The archive contains the executable, `six-launcher.ini` and this guide. Building requires no engine or game files.
 
 </details>
+
+## License
+
+SixLauncher is licensed under the [GNU General Public License v3.0](LICENSE).
+
+The bundled Anton font is licensed separately under the [SIL Open Font License 1.1](src/Assets/Anton/OFL.txt).

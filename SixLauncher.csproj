@@ -19,6 +19,8 @@
     <AvaloniaResource Include="src/Assets/SixLauncher.ico" Link="Assets/SixLauncher.ico" />
     <AvaloniaResource Include="src/Assets/Home.png" Link="Assets/Home.png" />
     <AvaloniaResource Include="src/Assets/Menu.png" Link="Assets/Menu.png" />
+    <AvaloniaResource Include="src/Assets/Anton/Anton-Regular.ttf" Link="Assets/Anton/Anton-Regular.ttf" />
+    <None Update="src/Assets/Anton/OFL.txt" Link="Anton-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
     <PublishSingleFile>true</PublishSingleFile>

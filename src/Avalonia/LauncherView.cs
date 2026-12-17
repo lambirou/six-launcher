@@ -15,9 +15,8 @@ internal sealed partial class Launcher
     private static readonly string[] Pages =
         ["Accueil", "Profils", "Réglages", "Matériel", "Moteurs", "Diagnostic", "Historique", "Sauvegardes"];
     private static readonly IBrush Background = Brush.Parse("#24152E");
-    private static readonly IBrush PanelBrush = Brush.Parse("#382443");
-    private static readonly IBrush Accent = Brush.Parse("#FFACD8");
-    private static readonly IBrush Muted = Brush.Parse("#E5CADF");
+    private static readonly IBrush Accent = Brush.Parse("#FFA9D9");
+    private static readonly IBrush Muted = Brush.Parse("#F6E3F3");
     private readonly SprintStore store;
     private readonly EngineCatalog catalog;
     private readonly GraphicsCard card;
@@ -34,25 +33,26 @@ internal sealed partial class Launcher
     private bool busy, updatingNavigation;
     private bool? compactLayout;
     private readonly List<Entry> entries = [];
-    private readonly List<Border> faces = [];
+    private sealed record RowFace(Border Surface, Button Select, StackPanel Tail);
+    private readonly List<RowFace> faces = [];
 
     private readonly WrapPanel navigation = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox compactNavigation = new() { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = Pages };
     private readonly WrapPanel tabs = new();
     private readonly WrapPanel actions = new();
-    private readonly StackPanel rows = new() { Spacing = 6 };
+    private readonly StackPanel rows = new();
     private readonly ScrollViewer rowScroll;
     private readonly Bitmap homeArtwork, menuArtwork;
-    private readonly Image artwork = new() { Stretch = Stretch.UniformToFill, Opacity = 0.42, IsHitTestVisible = false };
+    private readonly Image artwork = new() { Stretch = Stretch.Fill, IsHitTestVisible = false };
     private readonly Grid body = new();
     private readonly Grid main = new() { RowSpacing = 10, RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
     private readonly StackPanel scrollContent = new() { Spacing = 8 };
-    private readonly TextBlock helpTitle = Label("", 17, Accent);
-    private readonly TextBlock helpText = Label("", 15, Muted);
+    private readonly TextBlock helpTitle = Label("", 29, Brushes.White);
+    private readonly TextBlock helpText = Label("", 21, Brushes.White);
     private readonly Border help;
     private readonly TextBlock title = Label("", 32, Brushes.White);
-    private readonly TextBlock context = Label("", 14, Muted);
-    private readonly TextBlock status = Label("", 14, Muted);
+    private readonly TextBlock context = Label("", 17, Muted);
+    private readonly TextBlock status = Label("", 20, Brushes.White);
     private readonly TextBlock notice = Label("", 14, Accent);
     private readonly Button play = new() { HorizontalContentAlignment = HorizontalAlignment.Center };
     public Window View { get; }
@@ -61,7 +61,8 @@ internal sealed partial class Launcher
     {
         View = new Window
         {
-            Title = "SixLauncher", Width = 1180, Height = 780, MinWidth = 340, MinHeight = 480,
+            Title = "SixLauncher", Width = 1320, Height = 743, MinWidth = 340, MinHeight = 480,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
             Background = Background, Foreground = Brushes.White, FontSize = 16
         };
         using (var icon = AssetLoader.Open(new Uri("avares://SixLauncher/Assets/SixLauncher.ico")))
@@ -69,7 +70,13 @@ internal sealed partial class Launcher
         homeArtwork = LoadArtwork("Home");
         menuArtwork = LoadArtwork("Menu");
         View.Closed += (_, _) => { artwork.Source = null; homeArtwork.Dispose(); menuArtwork.Dispose(); };
-        var bounds = View.Screens.Primary?.Bounds.Size;
+        var primary = View.Screens.Primary;
+        if (primary != null)
+        {
+            View.Width = Math.Min(View.Width, primary.WorkingArea.Width / primary.Scaling);
+            View.Height = Math.Min(View.Height, primary.WorkingArea.Height / primary.Scaling);
+        }
+        var bounds = primary?.Bounds.Size;
         screen = bounds is { } size ? $"{size.Width}x{size.Height}" : "Écran inconnu";
         card = detectedCard ?? (OperatingSystem.IsWindows()
             ? GraphicsCard.Detect() : new GraphicsCard("Carte graphique non détectée", 0, ""));
@@ -79,61 +86,35 @@ internal sealed partial class Launcher
         store = new SprintStore(directory);
         catalog = new EngineCatalog(LarpPackage.FindRoot(directory), store);
 
-        var helpStack = new StackPanel { Spacing = 8, Children = { helpTitle, helpText } };
+        var divider = new Border
+        {
+            Height = 2, Background = new LinearGradientBrush
+            {
+                StartPoint = RelativePoint.TopLeft, EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse("#FFA9D9"), 0), new GradientStop(Colors.Transparent, 1) }
+            }
+        };
+        var helpStack = new StackPanel { Spacing = 12, Children = { helpTitle, divider, helpText } };
         help = new Border
         {
-            Background = PanelBrush, CornerRadius = new CornerRadius(8), Padding = new Thickness(14),
+            VerticalAlignment = VerticalAlignment.Top,
             Child = new ScrollViewer { Content = helpStack, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
         };
         rowScroll = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        var titleBlock = new StackPanel { Spacing = 3, Children = { title, context } };
-        main.Children.Add(titleBlock);
-        Grid.SetRow(tabs, 1); main.Children.Add(tabs);
-        Grid.SetRow(rowScroll, 2); main.Children.Add(rowScroll);
-        Grid.SetRow(actions, 3); main.Children.Add(actions);
-
-        var brand = Label("SIXLAUNCHER", 25, Accent);
-        brand.FontWeight = FontWeight.Bold;
-        var nav = new StackPanel { Children = { navigation, compactNavigation } };
-        var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
-        footer.Children.Add(new ScrollViewer
-        {
-            MaxHeight = 84, VerticalAlignment = VerticalAlignment.Center,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = new StackPanel { Spacing = 3, Children = { status, notice } }
-        });
-        play.Background = Accent;
-        play.Foreground = Background;
-        play.Padding = new Thickness(16, 9);
-        play.Click += (_, _) => Guard(() => { if (checks.All(c => c.Ok)) Play(); else Go(5); });
-        Grid.SetColumn(play, 1);
-        footer.Children.Add(play);
-
-        var root = new Grid
-        {
-            Margin = new Thickness(16), RowSpacing = 11,
-            RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto")
-        };
-        root.Children.Add(brand);
-        Grid.SetRow(nav, 1); root.Children.Add(nav);
-        body.Children.Add(main); body.Children.Add(help);
-        Grid.SetRow(body, 2); root.Children.Add(body);
-        Grid.SetRow(footer, 3); root.Children.Add(footer);
-        View.Content = new Grid { ClipToBounds = true, Children = { artwork, root } };
-
-        for (int i = 0; i < Pages.Length; i++)
-        {
-            int index = i;
-            navigation.Children.Add(ActionButton(Pages[i], () => Go(index)));
-        }
+        gpu = ActionButton("▣   " + card.Name + "    ⌄", () => Go(3));
+        gpu.FontFamily = View.FontFamily;
+        gpu.FontWeight = FontWeight.SemiBold;
+        gpu.MaxWidth = 720;
+        secondary = ActionButton("", () => Go(page == 0 ? 5 : 0));
+        Compose();
         compactNavigation.SelectionChanged += (_, _) =>
         {
             if (!updatingNavigation && compactNavigation.SelectedIndex >= 0)
                 Guard(() => Go(compactNavigation.SelectedIndex));
         };
-        View.SizeChanged += (_, e) => SetLayout(e.NewSize.Width);
+        View.SizeChanged += (_, e) => SetLayout(e.NewSize.Width, e.NewSize.Height);
         View.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
-        SetLayout(View.Width);
+        SetLayout(View.Width, View.Height);
         LoadEngine();
         Render();
         StartController();
@@ -162,43 +143,6 @@ internal sealed partial class Launcher
             Environment.SpecialFolderOption.Create), "SixLauncher");
     }
 
-    private void SetLayout(double width)
-    {
-        bool compact = width < 850;
-        if (compactLayout == compact)
-            return;
-        compactLayout = compact;
-        navigation.IsVisible = !compact;
-        compactNavigation.IsVisible = compact;
-        body.ColumnDefinitions = new ColumnDefinitions(compact ? "*" : "*,290");
-        body.RowDefinitions = new RowDefinitions(compact ? "*,Auto" : "*");
-        body.ColumnSpacing = compact ? 0 : 18;
-        body.RowSpacing = compact ? 8 : 0;
-        Grid.SetColumn(help, compact ? 0 : 1);
-        Grid.SetRow(help, compact ? 1 : 0);
-        help.MaxHeight = compact ? 88 : double.PositiveInfinity;
-        title.FontSize = compact ? 24 : 32;
-        if (compact)
-        {
-            main.Children.Remove(tabs);
-            main.Children.Remove(actions);
-            rowScroll.Content = null;
-            scrollContent.Children.Add(tabs);
-            scrollContent.Children.Add(rows);
-            scrollContent.Children.Add(actions);
-            rowScroll.Content = scrollContent;
-        }
-        else
-        {
-            scrollContent.Children.Clear();
-            rowScroll.Content = rows;
-            if (!main.Children.Contains(tabs))
-                main.Children.Add(tabs);
-            if (!main.Children.Contains(actions))
-                main.Children.Add(actions);
-        }
-    }
-
     private sealed record Entry(string Title, string Value, string Help, Action Activate, Action<int> Change,
         int Index, int Count);
 
@@ -215,23 +159,37 @@ internal sealed partial class Launcher
 
     private Button ActionButton(string text, Action action)
     {
-        var button = new Button { Content = text, Margin = new Thickness(0, 0, 6, 5), Padding = new Thickness(10, 6) };
+        var button = new Button
+        {
+            Content = text, Margin = new Thickness(0, 0, 14, 0), Padding = new Thickness(6, 4),
+            FontFamily = DisplayFont, FontWeight = FontWeight.Normal, FontSize = Compact ? 15 : 19,
+            Background = Brushes.Transparent, Foreground = Brushes.White, CornerRadius = default,
+            BorderThickness = default, HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
+        };
         button.Click += (_, _) => Guard(action);
         return button;
     }
 
-    private void Tool(string label, Action action) => actions.Children.Add(ActionButton(label, action));
+    private void Tool(string label, Action action) => actions.Children.Add(ActionButton(label.ToUpperInvariant(), action));
 
     private void Tab(string label, bool active, Action action, bool nav)
     {
-        var button = ActionButton(label, action);
+        var button = ActionButton(label.ToUpperInvariant(), action);
+        button.Margin = new Thickness(4, Compact ? 2 : 0);
+        button.Height = nav ? 43 : 36;
+        button.FontSize = nav ? 22 : Compact ? 15 : 19;
+        button.Padding = new Thickness(nav ? 18 : Compact ? 8 : 13, 0);
+        button.RenderTransform = new SkewTransform(-8, 0);
+        button.BorderBrush = Line;
+        button.BorderThickness = new Thickness(1);
         Mark(button, active);
         (nav ? navigation : tabs).Children.Add(button);
     }
 
     private static void Mark(Button button, bool active)
     {
-        button.Background = active ? Accent : PanelBrush;
+        button.Background = active ? Brushes.White : Tint;
         button.Foreground = active ? Background : Brushes.White;
     }
 
@@ -243,8 +201,7 @@ internal sealed partial class Launcher
         updatingNavigation = false;
         for (int i = 0; i < navigation.Children.Count; i++)
             Mark((Button)navigation.Children[i], i == page);
-        title.Text = Pages[page];
-        context.Text = EngineLabel + "  /  " + profile.Name;
+        UpdateHeading();
         entries.Clear();
         faces.Clear();
         rows.Children.Clear();
@@ -258,7 +215,15 @@ internal sealed partial class Launcher
             DrawEntry(i);
         Highlight(Math.Clamp(selected, 0, Math.Max(0, entries.Count - 1)));
         bool ready = checks.All(c => c.Ok);
-        play.Content = LaunchSupported && !ready ? "Diagnostic" : "Jouer";
+        Avalonia.Automation.AutomationProperties.SetName(play, LaunchSupported && !ready ? "Diagnostic" : "Jouer");
+        play.Content = new Viewbox
+        {
+            StretchDirection = StretchDirection.DownOnly,
+            Child = new TextBlock { Text = LaunchSupported && !ready ? "DIAGNOSTIC" : "▶  JOUER" }
+        };
+        secondary.Content = page == 0 ? "VÉRIFIER" : "ACCUEIL";
+        signal.Text = ready ? "✓" : "!";
+        summary.Text = $"{EngineLabel}    ·    {profile.Name}    ·    {checks.Count(c => c.Ok)}/{checks.Count} contrôles réussis";
         play.IsEnabled = LaunchSupported;
         status.Text = !LaunchSupported ? $"Lancement de {EngineCatalog.Names[Engine]} à valider sur ce système."
             : ready ? "Prêt à jouer" : "Des éléments sont à vérifier";
@@ -267,52 +232,101 @@ internal sealed partial class Launcher
     private void DrawEntry(int index)
     {
         Entry row = entries[index];
-        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 5 };
-        var label = new StackPanel
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var label = new Grid
         {
-            Spacing = 2,
-            Children = { Label(row.Title, 16, Brushes.White), Label(row.Value, 14, Muted) }
+            ColumnDefinitions = new ColumnDefinitions(Compact ? "*" : "*,Auto"),
+            RowDefinitions = new RowDefinitions(Compact ? "Auto,Auto" : "Auto"),
+            ColumnSpacing = 12
         };
-        var select = new Button
+        var name = new TextBlock { Text = row.Title, FontSize = Compact ? 16 : 22 };
+        var value = new TextBlock
         {
-            Content = label, Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(9, 7)
+            Text = row.Value, FontSize = Compact ? 14 : 21, FontWeight = FontWeight.SemiBold,
+            MaxWidth = 345, VerticalAlignment = VerticalAlignment.Center
         };
-        select.Click += (_, _) => Guard(() => { Highlight(index); row.Activate?.Invoke(); });
+        foreach (var text in new[] { name, value })
+        {
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.TextWrapping = Compact ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            label.Children.Add(text);
+        }
+        Grid.SetRow(value, Compact ? 1 : 0);
+        Grid.SetColumn(value, Compact ? 0 : 1);
+        var select = ActionButton("", () =>
+        {
+            Highlight(index);
+            if (page == 4) return;
+            if (row.Activate != null) row.Activate();
+            else if (row.Change != null) Adjust(index, 1);
+        });
+        select.Content = label;
+        select.FontFamily = View.FontFamily;
+        select.FontWeight = FontWeight.Normal;
+        select.Margin = default;
+        select.HorizontalAlignment = select.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        select.VerticalAlignment = VerticalAlignment.Stretch;
+        select.Padding = Compact ? new Thickness(8, 6) : new Thickness(16, 0, 12, 0);
+        Avalonia.Automation.AutomationProperties.SetName(select, row.Title + " " + row.Value);
         select.GotFocus += (_, _) => Highlight(index);
         content.Children.Add(select);
+        var tail = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(tail, 1);
+        content.Children.Add(tail);
         if (row.Change != null)
         {
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var previous = ActionButton("‹", () => Adjust(index, -1));
-            var next = ActionButton("›", () => Adjust(index, 1));
-            Avalonia.Automation.AutomationProperties.SetName(previous, row.Title + " précédent");
-            Avalonia.Automation.AutomationProperties.SetName(next, row.Title + " suivant");
-            previous.IsEnabled = next.IsEnabled = row.Count > 1;
-            buttons.Children.Add(previous); buttons.Children.Add(next);
-            Grid.SetColumn(buttons, 1); content.Children.Add(buttons);
+            if (!Compact)
+                tail.Children.Add(new TextBlock
+                {
+                    Text = (row.Index < 0 ? "–" : (row.Index + 1).ToString()) + "   /   " + row.Count,
+                    FontSize = 17, Opacity = .8, VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(4, 0, 8, 0)
+                });
+            foreach (int direction in new[] { -1, 1 })
+            {
+                var arrow = ActionButton(direction < 0 ? "‹" : "›", () => Adjust(index, direction));
+                arrow.FontFamily = View.FontFamily;
+                arrow.FontSize = Compact ? 25 : 32;
+                arrow.FontWeight = FontWeight.Normal;
+                arrow.Width = 36;
+                arrow.Height = Compact ? 40 : 52;
+                arrow.Margin = default;
+                arrow.IsEnabled = row.Count > 1;
+                Avalonia.Automation.AutomationProperties.SetName(arrow, row.Title + (direction < 0 ? " précédent" : " suivant"));
+                tail.Children.Add(arrow);
+            }
+        }
+        else if (row.Activate != null)
+        {
+            value.Text += "   ›";
         }
         var face = new Border
         {
-            Background = PanelBrush, CornerRadius = new CornerRadius(7),
-            Child = content, BorderThickness = new Thickness(1)
+            Height = Compact ? double.NaN : page == 0 ? 66 : 62,
+            Padding = new Thickness(0, 0, Compact ? 4 : 12, 0), Child = content,
+            BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Line
         };
-        faces.Add(face); rows.Children.Add(face);
+        faces.Add(new RowFace(face, select, tail));
+        rows.Children.Add(face);
     }
 
     private void Highlight(int index)
     {
-        if (index < 0 || index >= entries.Count)
-            return;
-        if (selected < faces.Count)
-        {
-            faces[selected].Background = PanelBrush;
-            faces[selected].BorderBrush = Brushes.Transparent;
-        }
+        if (index < 0 || index >= faces.Count) return;
         selected = index;
-        faces[index].Background = Brush.Parse("#543656");
-        faces[index].BorderBrush = Accent;
-        helpTitle.Text = entries[index].Title;
+        for (int i = 0; i < faces.Count; i++)
+        {
+            var face = faces[i];
+            face.Surface.Background = i == index ? Selection : Brushes.Transparent;
+            var ink = i == index ? Background : Brushes.White;
+            face.Select.Foreground = ink;
+            foreach (var item in face.Tail.Children)
+            {
+                if (item is Button button) button.Foreground = ink;
+                if (item is TextBlock text) text.Foreground = ink;
+            }
+        }
+        helpTitle.Text = entries[index].Title.ToUpperInvariant();
         helpText.Text = entries[index].Help;
     }
 
@@ -331,11 +345,10 @@ internal sealed partial class Launcher
 
     private void FocusRow()
     {
-        if (selected < faces.Count && faces[selected].Child is Grid row && row.Children[0] is Button button)
-        {
-            button.Focus();
-            button.BringIntoView();
-        }
+        if (selected >= faces.Count) return;
+        var button = faces[selected].Select;
+        button.Focus();
+        button.BringIntoView();
     }
 
     private void Go(int index)
@@ -400,7 +413,6 @@ internal sealed partial class Launcher
         return true;
     }
 
-    private void Note(string message) => notice.Text = message;
 
     private void Guard(Action action)
     {
