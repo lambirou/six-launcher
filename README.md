@@ -1,45 +1,115 @@
-# SixLauncher
+<p align="center">
+  <img src="src/Assets/Icone.svg" width="96" alt="">
+</p>
+
+<h1 align="center">SixLauncher</h1>
+
+<p align="center">
+  <strong>Quatre moteurs, un seul lanceur. Garde tes réglages quand tu changes de version.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/lambirou/six-launcher/releases"><strong>Télécharger SixLauncher</strong></a> ·
+  <a href="#premier-lancement">Premier lancement</a> ·
+  <a href="https://github.com/lambirou/six-launcher/issues">Signaler un problème</a> ·
+  <a href="#contribuer">Contribuer</a>
+</p>
+
+SixLauncher 3 regroupe **LARP AMD, LarpCity, Vodka et Vodka RDNA** dans une interface pilotable au clavier ou à la manette sous Windows. Tu peux dupliquer un profil pour tester une autre résolution, installer une nouvelle version du moteur à côté de la précédente et revenir à ta configuration de départ.
+
+> [!IMPORTANT]
+> **Le lancement du jeu est disponible uniquement sous Windows.** Sur macOS et Linux, tu peux gérer les profils et les versions, puis diagnostiquer les paquets Windows. Les archives incluent .NET et Avalonia. Les moteurs et les fichiers du jeu sont à fournir séparément.
 
 ## Télécharger SixLauncher 3
 
-Choisis l’archive correspondant à ton système dans les [releases GitHub](https://github.com/lambirou/six-launcher/releases). Chaque archive inclut .NET et les bibliothèques Avalonia du lanceur. Les moteurs et le dossier du jeu se configurent séparément.
+Dans les [versions publiées sur GitHub](https://github.com/lambirou/six-launcher/releases), repère la fin du nom de l’archive correspondant à ton système. Extrais tout son contenu avant d’ouvrir le lanceur.
 
-Le dépôt Git reste à la racine du projet. Le code source est regroupé dans `src/` : `Core/` pour la logique partagée, `UI/` pour les pages et actions communes, `WPF/` pour l’interface WPF, `Avalonia/` pour l’interface Avalonia et `Assets/` pour les ressources. Le projet .NET `SixLauncher.csproj` et le script de publication `package.py` sont à la racine du dépôt. Les exécutables, publications et archives générés sont déposés dans `dist/`, avec le fichier de configuration suivi `dist/six-launcher.ini`.
-
-| Système | Archive | Ouvrir |
+| Système | Fin du nom de l’archive | Fichier à ouvrir |
 | --- | --- | --- |
-| Windows x64 | `win-x64.zip` | Extraire puis ouvrir `SixLauncher.exe` |
-| macOS Apple Silicon ou Intel | `osx-arm64.zip` ou `osx-x64.zip` | Extraire puis ouvrir `SixLauncher.app` |
-| Linux x64 ou ARM64 | `linux-x64.tar.gz` ou `linux-arm64.tar.gz` | Extraire puis ouvrir `SixLauncher` |
+| Windows x64 | `win-x64.zip` | `SixLauncher.exe` |
+| macOS Apple Silicon | `osx-arm64.zip` | `SixLauncher.app` |
+| macOS Intel | `osx-x64.zip` | `SixLauncher.app` |
+| Linux x64 | `linux-x64.tar.gz` | `SixLauncher` |
+| Linux ARM64 | `linux-arm64.tar.gz` | `SixLauncher` |
 
-Une session Linux de bureau avec X11 ou XWayland et les bibliothèques système de la distribution est nécessaire. La préversion macOS est distribuée en bundle de développement. Pour la distribution publique avec Gatekeeper, le bundle doit être signé avec Developer ID et notarié.
+Linux nécessite une session graphique X11 ou XWayland. La préversion macOS est une application de développement sans notarisation. Gatekeeper peut en bloquer l’ouverture.
 
-## Utiliser la version Avalonia
+## Premier lancement
 
-- Dans **Moteurs**, importe le ZIP du moteur ou ouvre son dossier pour y installer ton paquet local. Dans **Accueil**, choisis le moteur, le profil et le dossier contenant `game_scarlett_master.exe`.
-- Les huit écrans reprennent les profils, les réglages, le matériel, les versions, le diagnostic, l’historique et les sauvegardes de Sprint Crépuscule. En fenêtre compacte, la navigation devient un menu, l’aide passe sous la liste et les actions défilent avec les réglages. Utilise **Q/E**, les flèches et **Ctrl+S** (**⌘S** sur Mac).
-- Les données sont dans `SixLauncher` sous le dossier local de données utilisateur, avec `apps/` pour les moteurs de base et `data/` pour les profils, les versions importées, l’historique et les sauvegardes. Sous Windows, si `apps/` ou `data/` est à côté de l’exécutable, le lanceur reprend cette installation portable. Pour mettre à niveau WPF sur ce mode, extrais les fichiers de la version 3 au même niveau que les dossiers existants.
-- La détection du GPU et la manette XInput sont disponibles sous Windows. La résolution de l’écran principal sert à identifier les profils sur les trois systèmes.
+1. Dans **Moteurs**, sélectionne ton moteur, choisis **Importer un ZIP** et confirme l’activation d’une archive locale de confiance. Tu peux aussi ouvrir le dossier du moteur pour y installer ton paquet.
+2. Dans **Accueil**, vérifie le moteur et le profil. Clique sur **Dossier du jeu** et choisis le dossier contenant `game_scarlett_master.exe`.
+3. Ouvre **Diagnostic** pour repérer les fichiers, dépendances ou shaders manquants.
+4. Sous Windows, clique sur **Jouer**. SixLauncher applique les réglages du profil avant de démarrer le moteur.
 
-### Lancement des moteurs
+**Si le jeu se ferme aussitôt**, ouvre la dernière tentative dans **Historique** et consulte les journaux du moteur. La mention « Démarré » confirme uniquement la création du processus.
 
-| Moteur | Windows | macOS | Linux |
-| --- | --- | --- | --- |
-| LARP AMD | Activé | À valider | À valider |
-| LarpCity | Activé | À valider | À valider |
-| Vodka | Activé | À valider | À valider |
-| Vodka RDNA | Activé | À valider | À valider |
+## Garder une configuration qui fonctionne
 
-Sur Mac et Linux, les écrans de gestion et le diagnostic des paquets Windows restent accessibles. Pour activer un moteur, son adaptateur doit transmettre les chemins, le répertoire de travail et les paramètres au moteur compatible. Vérifie sur un système cible la sélection Series S/X, le démarrage jusqu’en jeu, le journal produit et la réutilisation du même profil après redémarrage. Relève le système, l’architecture, le GPU, la version du moteur et, si applicable, la version de la couche de compatibilité.
+| Tu veux… | Marche à suivre |
+| --- | --- |
+| Comparer deux réglages | Duplique le profil **Actuel**, modifie la copie et applique-la avec **Ctrl+S** ou **⌘S** sur Mac. |
+| Récupérer des réglages modifiés en jeu | Dans **Profils**, sélectionne **Reprendre les réglages du moteur** pour créer un profil à partir des fichiers actuels. |
+| Revenir au moteur de départ | Dans **Moteurs**, choisis **Version initiale**. Les versions importées restent dans des dossiers séparés. |
+| Restaurer tes touches et tes réglages | Dans **Sauvegardes**, restaure une copie du profil, puis applique-la au moteur. La progression du jeu reste indépendante. |
 
-### Construire et tester la version Avalonia
+Le lanceur mémorise les modifications du profil dès l’édition. **Appliquer au moteur** ou **Jouer** écrit ces réglages dans les fichiers du moteur. Les profils tiennent compte du moteur et de la résolution principale. Sous Windows, SixLauncher détecte aussi le GPU et sa mémoire vidéo.
+
+### Navigation rapide
+
+Utilise **Q / E** pour changer d’onglet, les **flèches** pour parcourir les réglages, **Entrée** pour valider et **Échap** pour revenir à l’accueil. Sous Windows, une manette XInput permet aussi de naviguer avec **LB / RB** et la croix directionnelle.
+
+### Données et mises à jour
+
+SixLauncher utilise le répertoire local de données utilisateur, sous `SixLauncher/`. Le dossier `apps/` contient les moteurs de base. Le dossier `data/` conserve les profils, les versions importées, les sauvegardes et l’historique. Les caches et la progression du jeu ne sont pas migrés entre versions de moteur.
+
+**Installation portable Windows** — Si `apps/` ou `data/` se trouve à côté de l’exécutable, SixLauncher utilise cette installation. Pour passer de la version 2 à la version 3, conserve ces dossiers et extrais la nouvelle version au même niveau.
+
+## Contribuer
+
+**Tu peux tester l’interface sans installer le jeu ni télécharger de moteur.** Le test intégré utilise quatre moteurs factices et vérifie les huit écrans à plusieurs largeurs, la persistance des données et l’import ZIP.
+
+### Lancer le projet en local
+
+Avec le SDK .NET 10 et une session graphique, exécute ces commandes depuis la racine du dépôt.
+
+```sh
+dotnet run --project SixLauncher.csproj -- --smoke-test
+dotnet run --project SixLauncher.csproj
+```
+
+### Choisir une première contribution
+
+- **Reproduire un problème** — [Ouvre un ticket](https://github.com/lambirou/six-launcher/issues/new) avec la version de SixLauncher, le système, l’architecture, le moteur et les étapes de reproduction. Précise le résultat attendu et le résultat observé. Masque les chemins personnels dans les journaux.
+- **Améliorer la navigation** — Teste une fenêtre compacte au clavier. Pour un problème de mise en page, joins une capture avec la taille de fenêtre et le facteur d’échelle.
+- **Étendre la compatibilité** — Pour un adaptateur macOS ou Linux, vérifie les chemins, le répertoire de travail et les paramètres transmis. Documente les essais Series S/X, le démarrage en jeu, les journaux et la réutilisation du profil après redémarrage.
+
+| Où intervenir | Contenu |
+| --- | --- |
+| [src/Core](src/Core/) | Catalogue des moteurs, matériel, profils et archives |
+| [src/UI](src/UI/) | Pages et actions communes aux deux interfaces |
+| [src/Avalonia](src/Avalonia/) | Interface de la version 3 et [test intégré](src/Avalonia/LauncherSmokeTest.cs) |
+| [src/WPF](src/WPF/) | Interface Windows historique de la version 2 |
+
+Pour proposer une modification, crée une branche dans ton fork et ouvre une **pull request** ciblée. Décris le problème résolu et les tests effectués. Pour un changement visuel, ajoute des captures avant et après. Garde les paquets moteurs, fichiers de jeu et données personnelles hors du dépôt.
+
+<details>
+<summary><strong>Construire une archive autonome de la version 3</strong></summary>
+
+Avec le SDK .NET 10 et Python 3.12, voici un exemple pour Windows x64.
 
 ```powershell
 dotnet publish SixLauncher.csproj -c Release -r win-x64 --self-contained -o dist/win-x64
-python package.py dist/win-x64 win-x64 3.0.0-preview.2
+python package.py dist/win-x64 win-x64 3.0.0
 ```
 
-Remplace `win-x64` par le RID cible. La publication et l’exécutable sont déposés dans `dist/<rid>/`, puis le script produit l’archive et son empreinte SHA-256 dans `dist/`. Exécute le lanceur autonome avec `--smoke-test` depuis une session graphique pour vérifier les huit écrans à plusieurs largeurs, les quatre moteurs factices, la persistance de l’état et l’import ZIP. Sur Mac, l’exécutable est dans `SixLauncher.app/Contents/MacOS/`. GitHub Actions construit les cinq cibles et prépare un brouillon sur les tags de version.
+Adapte les trois occurrences de `win-x64` à la cible choisie. [package.py](package.py) produit l’archive et son empreinte SHA-256 dans `dist/`. Pour tester la publication, lance l’exécutable avec `--smoke-test` dans une session graphique. Sur Mac, il se trouve dans `SixLauncher.app/Contents/MacOS/`.
+
+Le [workflow de publication](.github/workflows/release.yml) construit les cinq cibles et prépare un brouillon de publication pour les tags de version.
+
+</details>
+
+<details>
+<summary><strong>Version 2 · Guide Windows WPF et compilation</strong></summary>
 
 ## Sprint Crépuscule WPF (version 2)
 
@@ -76,3 +146,5 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\package-windows.ps1 -V
 ```
 
 Le script compile `dist/six-launcher.exe`, exécute les tests, puis crée son ZIP et son fichier SHA-256 dans `dist/`. Le ZIP contient l’exécutable, le fichier de configuration `six-launcher.ini` et ce guide. Les sources ne nécessitent aucun paquet moteur ni fichier du jeu pour être compilées.
+
+</details>
