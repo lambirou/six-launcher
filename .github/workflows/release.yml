@@ -44,15 +44,16 @@ jobs:
           if ($version -notmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?\z') {
             throw "Tag de version invalide"
           }
-          dotnet publish SixLauncher.csproj -c Release -r $env:RID --self-contained -p:Version=$version -o "dist/$env:RID"
+          ./build.ps1 -Runtime $env:RID -Version $version
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python package.py "dist/$env:RID" $env:RID $version
+          python package.py "dist/compact/$env:RID" $env:RID $version
           exit $LASTEXITCODE
       - name: Tester la version autonome Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $test = Start-Process -FilePath "./dist/$env:RID/SixLauncher.exe" -ArgumentList '--smoke-test' -NoNewWindow -PassThru -Wait
+          Expand-Archive -Path 'dist/*.zip' -DestinationPath bundle
+          $test = Start-Process -FilePath "./bundle/six-launcher/six-launcher.exe" -ArgumentList '--smoke-test' -NoNewWindow -PassThru -Wait
           exit $test.ExitCode
       - name: Tester la version autonome Linux
         if: runner.os == 'Linux'
@@ -61,7 +62,8 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y xvfb xauth
           fi
-          xvfb-run -a "./dist/$RID/SixLauncher" --smoke-test
+          tar -xzf dist/*.tar.gz
+          xvfb-run -a ./six-launcher/SixLauncher --smoke-test
       - name: Vérifier le bundle macOS
         if: runner.os == 'macOS'
         run: |

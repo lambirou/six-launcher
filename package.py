@@ -19,20 +19,11 @@ PORTABLE_FOLDERS = ("apps", "data")
 SELECTOR = "six-launcher.ini"
 
 
-def copy_publish(source, target):
-    def ignore(directory, names):
-        excluded = shutil.ignore_patterns("*.pdb")(directory, names)
-        if Path(directory) == source:
-            excluded.update(name for name in names if name.lower() in (*PORTABLE_FOLDERS, SELECTOR))
-        return excluded
-
-    shutil.copytree(source, target, dirs_exist_ok=True, ignore=ignore)
-
-
 def bundle_mac(source, target, version):
     app = target / "SixLauncher.app"
     contents = app / "Contents"
-    copy_publish(source, contents / "MacOS")
+    (contents / "MacOS").mkdir(parents=True)
+    shutil.copy2(source / "SixLauncher", contents / "MacOS")
     (contents / "MacOS/SixLauncher").chmod(0o755)
     with (contents / "Info.plist").open("wb") as stream:
         plistlib.dump(
@@ -64,15 +55,14 @@ def portable_layout(staging):
 def package(source, runtime, version, output):
     apphost = "SixLauncher.exe" if runtime.startswith("win-") else "SixLauncher"
     is_mac = runtime.startswith("osx-")
-    dependencies = (apphost,) if is_mac else (apphost, "SixLauncher.dll", "SixLauncher.runtimeconfig.json")
-    for dependency in dependencies:
-        if not (source / dependency).is_file():
-            raise SystemExit(f"Fichier de publication manquant : {dependency}")
-    runtime_library = {"win": "coreclr.dll", "linux": "libcoreclr.so"}
-    if is_mac and ((source / apphost).stat().st_size < 10_000_000 or any(source.glob("*.dll"))):
-        raise SystemExit("Le bundle macOS requiert un exécutable autonome à fichier unique.")
-    if not is_mac and not (source / runtime_library[runtime.split("-")[0]]).is_file():
-        raise SystemExit("La publication doit embarquer le runtime .NET.")
+    executable = source / apphost
+    if not executable.is_file():
+        raise SystemExit(f"Fichier de publication manquant : {apphost}")
+    if executable.stat().st_size < 10_000_000 or any(
+        path.suffix.lower() in {".dll", ".so", ".dylib"} or ".so." in path.name
+        for path in source.iterdir()
+    ):
+        raise SystemExit("La publication requiert un exécutable autonome à fichier unique.")
 
     output.mkdir(parents=True, exist_ok=True)
     is_linux = runtime.startswith("linux-")
@@ -84,15 +74,14 @@ def package(source, runtime, version, output):
         staging = scratch / STAGING_NAME
         staging.mkdir()
         portable_layout(staging)
-        if runtime.startswith("osx-"):
+        shutil.copy2(ROOT / "src/Assets/Anton/OFL.txt", staging / "Anton-OFL.txt")
+        if is_mac:
             bundle_mac(source, staging, version)
-            shutil.copy2(ROOT / "src/Assets/Anton/OFL.txt", staging / "Anton-OFL.txt")
         else:
-            copy_publish(source, staging)
-            if runtime.startswith("win-"):
-                (staging / apphost).replace(staging / "six-launcher.exe")
+            target = staging / (apphost if is_linux else "six-launcher.exe")
+            shutil.copy2(executable, target)
             if is_linux:
-                (staging / apphost).chmod(0o755)
+                target.chmod(0o755)
 
         archive = scratch / name
         if is_linux:

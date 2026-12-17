@@ -8,9 +8,8 @@ param(
 $ErrorActionPreference = 'Stop'
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $PSScriptRoot 'dist' }
 $versionNumber = $Version.Substring(1)
-$project = Join-Path $PSScriptRoot 'SixLauncher.csproj'
-$publish = Join-Path $PSScriptRoot 'dist\win-x64'
-& dotnet publish $project -c Release -r win-x64 --self-contained "-p:Version=$versionNumber" -o $publish
+$publish = Join-Path $PSScriptRoot 'dist/compact/win-x64'
+& (Join-Path $PSScriptRoot 'build.ps1') -Runtime win-x64 -Version $versionNumber -OutputPath $publish
 if ($LASTEXITCODE -ne 0) { throw 'Compilation de SixLauncher impossible.' }
 
 $exe = Join-Path $publish 'SixLauncher.exe'

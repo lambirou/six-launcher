@@ -23,9 +23,17 @@
     <AvaloniaResource Include="src/Assets/Anton/Anton-Regular.ttf" Link="Assets/Anton/Anton-Regular.ttf" />
     <None Update="src/Assets/Anton/OFL.txt" Link="Anton-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
   </PropertyGroup>
+  <Target Name="ExcludeNativeDebugSymbols" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -156,14 +156,22 @@ Create a branch in your fork and open a focused pull request. Describe the probl
 <details>
 <summary><strong>Package a self-contained version 3 build</strong></summary>
 
-The following Windows x64 example uses the .NET 10 SDK and Python 3.12.
+Release builds produce one compressed, self-contained executable per platform. The portable archive also includes both licenses, the default selector and the empty `apps/` and `data/` folders. The Windows x64 script builds, smoke-tests and packages the launcher with the .NET 10 SDK and Python 3.12.
 
 ```powershell
-dotnet publish SixLauncher.csproj -c Release -r win-x64 --self-contained -o dist/win-x64
-python package.py dist/win-x64 win-x64 3.0.0
+./package-windows.ps1 -Version v3.0.3
 ```
 
-Replace all three occurrences of `win-x64` with your target runtime identifier. [package.py](package.py) writes the archive and SHA-256 checksum to `dist/`. Run the published executable with `--smoke-test` in a desktop session. On macOS, look inside `SixLauncher.app/Contents/MacOS/`.
+For a standalone build, run `./build.ps1` (Windows x64 by default). Use `./build.ps1 -DebugBuild` for development. To package a different target, set the runtime and version in PowerShell.
+
+```powershell
+$rid = 'linux-x64'
+$version = '3.0.3'
+./build.ps1 -Runtime $rid -Version $version
+python package.py "dist/compact/$rid" $rid $version
+```
+
+[package.py](package.py) writes the archive and SHA-256 checksum to `dist/`. Run the extracted executable with `--smoke-test` in a desktop session. On macOS, look inside `SixLauncher.app/Contents/MacOS/`.
 
 The [release workflow](.github/workflows/release.yml) builds all five targets and prepares a draft release for version tags.
 
