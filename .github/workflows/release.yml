@@ -1,0 +1,93 @@
+name: Release SixLauncher
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, runner: windows-2025 }
+          - { rid: linux-x64, runner: ubuntu-24.04 }
+          - { rid: linux-arm64, runner: ubuntu-24.04-arm }
+          - { rid: osx-arm64, runner: macos-15 }
+          - { rid: osx-x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compiler et empaqueter
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          $version = '3.0.0'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME.Substring(1) }
+          if ($version -notmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?\z') {
+            throw "Tag de version invalide"
+          }
+          dotnet publish desktop/SixLauncher.csproj -c Release -r $env:RID --self-contained -p:Version=$version -o publish
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python desktop/package.py publish $env:RID $version
+          exit $LASTEXITCODE
+      - name: Tester la version autonome Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $test = Start-Process -FilePath ./publish/SixLauncher.exe -ArgumentList '--smoke-test' -NoNewWindow -PassThru -Wait
+          exit $test.ExitCode
+      - name: Tester la version autonome Linux
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth
+          fi
+          xvfb-run -a ./publish/SixLauncher --smoke-test
+      - name: Vérifier le bundle macOS
+        if: runner.os == 'macOS'
+        run: |
+          ditto -x -k dist/*.zip bundle
+          codesign --verify --deep --strict bundle/SixLauncher/SixLauncher.app
+          plutil -lint bundle/SixLauncher/SixLauncher.app/Contents/Info.plist
+          bundle/SixLauncher/SixLauncher.app/Contents/MacOS/SixLauncher --smoke-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sixlauncher-${{ matrix.rid }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Créer le brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --title "SixLauncher $GITHUB_REF_NAME" "${options[@]}"

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>SixLauncher</AssemblyName>
+    <Version>3.0.0</Version>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>../src/assets/SixLauncher.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
+    <Compile Include="../src/*.cs" Exclude="../src/AssemblyInfo.cs;../src/Launcher.cs;../src/Operations.cs;../src/SettingRow.cs" />
+    <AvaloniaResource Include="../src/assets/SixLauncher.ico" Link="Assets/SixLauncher.ico" />
+    <AvaloniaResource Include="../src/assets/Home.png" Link="Assets/Home.png" />
+    <AvaloniaResource Include="../src/assets/Menu.png" Link="Assets/Menu.png" />
+  </ItemGroup>
+</Project>

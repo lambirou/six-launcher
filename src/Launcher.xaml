@@ -1,0 +1,210 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="SixLauncher" Width="1320" Height="742.5" MinWidth="870" MinHeight="490"
+ WindowStyle="None" ResizeMode="CanResize"
+ WindowStartupLocation="CenterScreen" Background="#462854" Foreground="White" FontFamily="Segoe UI"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="88" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+ </WindowChrome.WindowChrome>
+ <Window.Resources>
+  <Style TargetType="ScrollBar">
+   <Setter Property="Width" Value="9"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="ScrollBar">
+      <Grid Margin="3,0,0,0" Background="#18FFFFFF">
+       <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+        <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
+        <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#8EEEB8E4" CornerRadius="3"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+        <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
+       </Track>
+      </Grid>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="FontFamily" Value="Impact"/>
+   <Setter Property="FontSize" Value="21"/>
+   <Setter Property="Padding" Value="6,5"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderBrush" Value="Transparent"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Outer" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+       <Grid>
+        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+        <Border x:Name="Hover" Background="Transparent" IsHitTestVisible="False"/>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Background" Value="#1EFFFFFF"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outer" Property="BorderBrush" Value="#FFA9D9"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Outer" Property="Opacity" Value=".7"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Outer" Property="Opacity" Value=".45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="WindowButton" TargetType="Button">
+   <Setter Property="Width" Value="44"/>
+   <Setter Property="Height" Value="38"/>
+   <Setter Property="Margin" Value="6,0,0,0"/>
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderBrush" Value="Transparent"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Focusable" Value="False"/>
+   <Setter Property="IsTabStop" Value="False"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="2">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="Chrome" Property="Background" Value="#26FFFFFF"/>
+        <Setter TargetName="Chrome" Property="BorderBrush" Value="#50FFFFFF"/>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True">
+        <Setter TargetName="Chrome" Property="Background" Value="#40FFFFFF"/>
+        <Setter TargetName="Chrome" Property="Opacity" Value=".8"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False">
+        <Setter TargetName="Chrome" Property="Opacity" Value=".35"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="WindowCloseButton" TargetType="Button" BasedOn="{StaticResource WindowButton}">
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="2">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="Chrome" Property="Background" Value="#FFA9D9"/>
+        <Setter TargetName="Chrome" Property="BorderBrush" Value="#FFA9D9"/>
+        <Setter Property="Foreground" Value="#301739"/>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True">
+        <Setter TargetName="Chrome" Property="Opacity" Value=".75"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False">
+        <Setter TargetName="Chrome" Property="Opacity" Value=".35"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <LinearGradientBrush x:Key="Selection" StartPoint="0,0" EndPoint="1,0.35">
+   <GradientStop Color="White" Offset="0.58"/>
+   <GradientStop Color="#EAE5BFDF" Offset="1"/>
+  </LinearGradientBrush>
+ </Window.Resources>
+ <Viewbox Stretch="Uniform">
+  <Grid Width="1440" Height="810">
+   <Image x:Name="Art" Stretch="Fill" IsHitTestVisible="False"/>
+   <Grid Margin="56,28,56,28">
+    <Grid.RowDefinitions>
+     <RowDefinition Height="60"/><RowDefinition Height="79"/><RowDefinition Height="*"/><RowDefinition Height="74"/>
+    </Grid.RowDefinitions>
+    <Grid x:Name="Header" Grid.Row="0" Background="Transparent">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Viewbox Height="47" Width="51">
+       <Canvas Width="100" Height="100">
+        <Path Fill="#FFA9D9" Data="M3 37 14 24H35L24 37ZM21 17 29 7H50L41 17Z"/>
+        <Path Fill="White" Data="F0 M99 7H57L27 43 11 93H79L96 40H53L65 26H93ZM44 58H69L64 75H39Z"/>
+       </Canvas>
+      </Viewbox>
+      <TextBlock Text="SIXLAUNCHER" FontFamily="Impact" FontSize="33" VerticalAlignment="Center" Margin="12,0,0,0">
+       <TextBlock.RenderTransform><SkewTransform AngleX="-10" CenterY="20"/></TextBlock.RenderTransform>
+      </TextBlock>
+     </StackPanel>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+      <Button x:Name="Gpu" FontFamily="Segoe UI Semibold" FontSize="19" MaxWidth="720" VerticalAlignment="Center"
+              WindowChrome.IsHitTestVisibleInChrome="True"/>
+      <Border Width="1" Height="26" Background="#55FFFFFF" Margin="14,0,6,0" VerticalAlignment="Center"/>
+      <Button x:Name="WindowMin" Style="{StaticResource WindowButton}" ToolTip="Réduire"
+              AutomationProperties.Name="Réduire la fenêtre" WindowChrome.IsHitTestVisibleInChrome="True">
+       <Canvas Width="16" Height="16">
+        <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Button}}}" StrokeThickness="1.7" Data="M2.5,8 H13.5"/>
+       </Canvas>
+      </Button>
+      <Button x:Name="WindowMax" Style="{StaticResource WindowButton}" ToolTip="Agrandir"
+              AutomationProperties.Name="Agrandir la fenêtre" WindowChrome.IsHitTestVisibleInChrome="True">
+       <Canvas Width="16" Height="16">
+        <Path x:Name="MaxGlyph" Stroke="{Binding Foreground, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Button}}}" StrokeThickness="1.7" Data="M3,3 H13 V13 H3 Z"/>
+        <Path x:Name="RestoreGlyph" Visibility="Collapsed" Stroke="{Binding Foreground, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Button}}}" StrokeThickness="1.6"
+              Data="M4.5,4.5 V2.5 H13.5 V11.5 H11.5 M2.5,4.5 H11.5 V13.5 H2.5 Z"/>
+       </Canvas>
+      </Button>
+      <Button x:Name="WindowClose" Style="{StaticResource WindowCloseButton}" ToolTip="Fermer"
+              AutomationProperties.Name="Fermer la fenêtre" WindowChrome.IsHitTestVisibleInChrome="True">
+       <Canvas Width="16" Height="16">
+        <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Button}}}" StrokeThickness="1.7" Data="M3,3 L13,13 M13,3 L3,13"/>
+       </Canvas>
+      </Button>
+     </StackPanel>
+    </Grid>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" x:Name="Navigation"/>
+    <Grid Grid.Row="2" Margin="0,33,0,0">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="735"/><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <Grid>
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <DockPanel x:Name="Heading">
+       <TextBlock x:Name="Title" FontFamily="Impact" FontSize="30" VerticalAlignment="Center"/>
+       <TextBlock x:Name="Context" TextTrimming="CharacterEllipsis" TextAlignment="Right" FontSize="17" VerticalAlignment="Center" Margin="16,0,0,0"/>
+      </DockPanel>
+      <StackPanel x:Name="Tabs" Grid.Row="1" Orientation="Horizontal"/>
+      <ScrollViewer x:Name="Scroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+       <StackPanel x:Name="Rows"/>
+      </ScrollViewer>
+      <WrapPanel x:Name="Actions" Grid.Row="3" Margin="0,13,0,0"/>
+     </Grid>
+     <StackPanel x:Name="Help" Grid.Column="2">
+      <TextBlock x:Name="HelpTitle" FontFamily="Impact" FontSize="29" TextWrapping="Wrap"/>
+      <Rectangle Height="2" Margin="0,15,0,16">
+       <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FFA9D9"/><GradientStop Color="#00FFA9D9" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+      </Rectangle>
+      <TextBlock x:Name="HelpText" FontSize="21" LineHeight="31" TextWrapping="Wrap" MaxHeight="375" TextTrimming="CharacterEllipsis"/>
+     </StackPanel>
+    </Grid>
+    <DockPanel Grid.Row="3" LastChildFill="True">
+     <Button DockPanel.Dock="Right" x:Name="Play" Width="225" Height="65" Background="#FFA9D9" Foreground="#301739" FontSize="30" Margin="28,0,6,0">
+      <Button.RenderTransform><SkewTransform AngleX="-9" CenterY="32"/></Button.RenderTransform>
+      <StackPanel Orientation="Horizontal"><Path Fill="#301739" Data="M0 0L21 12L0 24Z" VerticalAlignment="Center" Margin="0,0,15,0"/><TextBlock x:Name="PlayText" Text="JOUER"/></StackPanel>
+     </Button>
+     <Button x:Name="Secondary" DockPanel.Dock="Right" VerticalAlignment="Center" Padding="12,8"/>
+     <Button x:Name="Status" HorizontalAlignment="Left" FontFamily="Segoe UI" Padding="0" MaxWidth="885">
+      <StackPanel Orientation="Horizontal">
+       <TextBlock x:Name="Signal" Text="✓" Foreground="#FFA9D9" FontFamily="Segoe UI Symbol" FontSize="32" VerticalAlignment="Center" Margin="0,0,15,0"/>
+       <StackPanel VerticalAlignment="Center" Width="816">
+        <TextBlock x:Name="StatusTitle" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="StatusLine" FontSize="17" TextTrimming="CharacterEllipsis" Foreground="#F6E3F3"/>
+       </StackPanel>
+      </StackPanel>
+     </Button>
+    </DockPanel>
+   </Grid>
+   <Border x:Name="Toast" Visibility="Collapsed" Background="#F3351B41" BorderThickness="4,0,0,0" BorderBrush="#FFA9D9" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="54,0,54,114" Padding="20,12" MaxWidth="630" IsHitTestVisible="False">
+    <TextBlock x:Name="Notice" FontSize="19" TextWrapping="Wrap"/>
+   </Border>
+  </Grid>
+ </Viewbox>
+</Window>
