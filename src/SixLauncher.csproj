@@ -5,17 +5,17 @@
     <AssemblyName>SixLauncher</AssemblyName>
     <Version>3.0.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>assets/SixLauncher.ico</ApplicationIcon>
+    <ApplicationIcon>Assets/SixLauncher.ico</ApplicationIcon>
     <BaseOutputPath>$(MSBuildThisFileDirectory)../dist/</BaseOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="System.Management" Version="10.0.16" />
-    <Compile Remove="AssemblyInfo.cs;Launcher.cs;Operations.cs;SettingRow.cs" />
-    <AvaloniaResource Include="assets/SixLauncher.ico" Link="Assets/SixLauncher.ico" />
-    <AvaloniaResource Include="assets/Home.png" Link="Assets/Home.png" />
-    <AvaloniaResource Include="assets/Menu.png" Link="Assets/Menu.png" />
+    <Compile Remove="WPF/**/*.cs" />
+    <AvaloniaResource Include="Assets/SixLauncher.ico" Link="Assets/SixLauncher.ico" />
+    <AvaloniaResource Include="Assets/Home.png" Link="Assets/Home.png" />
+    <AvaloniaResource Include="Assets/Menu.png" Link="Assets/Menu.png" />
   </ItemGroup>
   <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('osx-'))">
     <PublishSingleFile>true</PublishSingleFile>

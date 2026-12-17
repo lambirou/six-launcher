@@ -4,7 +4,7 @@
 
 Choisis l’archive correspondant à ton système dans les [releases GitHub](https://github.com/lambirou/six-launcher/releases). Chaque archive inclut .NET et les bibliothèques Avalonia du lanceur. Les moteurs et le dossier du jeu se configurent séparément.
 
-Le dépôt Git reste à la racine du projet. Tout le code source, les interfaces WPF et Avalonia ainsi que le projet .NET sont regroupés dans `src/`. Les exécutables, publications et archives générés sont déposés dans `dist/`, avec le fichier de configuration suivi `dist/six-launcher.ini`.
+Le dépôt Git reste à la racine du projet. Le code source est regroupé dans `src/` : `Core/` pour la logique partagée, `UI/` pour les pages et actions communes, `WPF/` pour l’interface WPF, `Avalonia/` pour l’interface Avalonia et `Assets/` pour les ressources. Le projet .NET et `package.py` restent à la racine de `src/`. Les exécutables, publications et archives générés sont déposés dans `dist/`, avec le fichier de configuration suivi `dist/six-launcher.ini`.
 
 | Système | Archive | Ouvrir |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Une session Linux de bureau avec X11 ou XWayland et les bibliothèques système 
 
 - Dans **Moteurs**, importe le ZIP du moteur ou ouvre son dossier pour y installer ton paquet local. Dans **Accueil**, choisis le moteur, le profil et le dossier contenant `game_scarlett_master.exe`.
 - Les huit écrans reprennent les profils, les réglages, le matériel, les versions, le diagnostic, l’historique et les sauvegardes de Sprint Crépuscule. En fenêtre compacte, la navigation devient un menu, l’aide passe sous la liste et les actions défilent avec les réglages. Utilise **Q/E**, les flèches et **Ctrl+S** (**⌘S** sur Mac).
-- Les données sont dans `SixLauncher` sous le dossier local de données utilisateur, avec `apps/` pour les moteurs de base et `sprint/` pour les profils, les versions importées, l’historique et les sauvegardes. Sous Windows, si `apps/` ou `sprint/` est à côté de l’exécutable, le lanceur reprend cette installation portable. Pour mettre à niveau WPF sur ce mode, extrais les fichiers de la version 3 au même niveau que les dossiers existants.
+- Les données sont dans `SixLauncher` sous le dossier local de données utilisateur, avec `apps/` pour les moteurs de base et `data/` pour les profils, les versions importées, l’historique et les sauvegardes. Sous Windows, si `apps/` ou `data/` est à côté de l’exécutable, le lanceur reprend cette installation portable. Pour mettre à niveau WPF sur ce mode, extrais les fichiers de la version 3 au même niveau que les dossiers existants.
 - La détection du GPU et la manette XInput sont disponibles sous Windows. La résolution de l’écran principal sert à identifier les profils sur les trois systèmes.
 
 ### Lancement des moteurs
@@ -56,7 +56,7 @@ SixLauncher est un lanceur WPF pour Windows x64 et .NET Framework 4.8. Il utilis
 - **Moteurs** installe une archive ZIP locale de confiance dans un dossier distinct. Sélectionne la ligne du moteur, importe le ZIP, puis confirme l’activation. Les flèches changent la version et **Version initiale** revient au dossier de base. Les données et caches propres à un dossier de version ne sont pas migrés. Pour Vodka, les bibliothèques locales manquantes ne sont reprises que si leur empreinte correspond au manifeste fourni. En l’absence de dossier de shaders, SixLauncher réutilise les shaders locaux du même moteur.
 - **Sauvegardes** enregistre les réglages et les touches en JSON. Restaure une copie, puis applique-la avec **Ctrl+S**. La progression du jeu est indépendante. Pour LARP AMD, les archives ZIP concernent les fichiers du moteur déjà appliqués.
 
-Les fichiers locaux sont dans `sprint/` à la racine du projet. On y trouve `sixlauncher.json`, `backups/`, `versions/` et `logs/`. Conserve ce dossier lors des mises à jour.
+Les fichiers locaux sont dans `data/` à la racine du projet. On y trouve `sixlauncher.json`, `backups/`, `versions/` et `logs/`. Conserve ce dossier lors des mises à jour.
 
 ### Compilation et tests
 

@@ -59,7 +59,7 @@ namespace SixLauncher
 
         public SprintStore(string directory)
         {
-            Root = Path.Combine(directory, "sprint");
+            Root = Path.Combine(directory, "data");
             statePath = Path.Combine(Root,"sixlauncher.json");
             if (File.Exists(statePath))
             {

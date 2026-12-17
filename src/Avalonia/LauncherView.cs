@@ -149,7 +149,7 @@ internal sealed partial class Launcher
     {
         string executable = AppContext.BaseDirectory;
         if (OperatingSystem.IsWindows() &&
-            (Directory.Exists(Path.Combine(executable, "sprint")) || Directory.Exists(Path.Combine(executable, "apps"))))
+            (Directory.Exists(Path.Combine(executable, "data")) || Directory.Exists(Path.Combine(executable, "apps"))))
             return executable;
         for (var directory = new DirectoryInfo(executable); directory != null; directory = directory.Parent)
         {

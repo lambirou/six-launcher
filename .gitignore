@@ -1,7 +1,7 @@
 *.log
 .DS_Store
 # SixLauncher - profils, journaux, sauvegardes et versions locales
-/sprint/
+/data/
 /dist/*
 !/dist/six-launcher.ini
 /.build-cache/
