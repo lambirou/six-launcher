@@ -41,6 +41,7 @@ namespace SixLauncher
         public readonly bool FreeText, AllowCustom, Restart, Untested;
         public string Label { get { return Localization.T("setting." + Key + ".label", fallbackLabel); } }
         public string Help { get { return Localization.T("setting." + Key + ".help", fallbackHelp); } }
+        public bool HasKnownDefault { get { return NativeFile == null || explicitDefault != null; } }
         public string DefaultValue
         {
             get

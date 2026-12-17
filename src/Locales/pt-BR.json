@@ -131,7 +131,6 @@
   "dialog.gameFolder.title": "Pasta que contém game_scarlett_master.exe",
   "dialog.engineArchive.title": "Arquivo do motor",
   "dialog.install.confirm": "Instalar este arquivo confiável para {0}? Use apenas uma fonte confiável; o pacote contém programas executáveis. Os dados do jogo não são copiados.",
-  "dialog.install.confirmWpf": "Instalar este arquivo para {0} em uma nova pasta?\n\nUse apenas uma fonte confiável. O pacote contém programas executáveis. Os dados do jogo não são copiados.",
   "dialog.install.activate": "Versão instalada. Ativá-la agora?",
   "dialog.install.activateWithPath": "Versão instalada. Ativá-la agora?\n{0}",
   "dialog.install.title": "Instalação",

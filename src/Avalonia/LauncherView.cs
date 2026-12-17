@@ -101,7 +101,7 @@ internal sealed partial class Launcher
             Child = new ScrollViewer { Content = helpStack, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
         };
         rowScroll = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        gpu = ActionButton("▣   " + HardwareDisplay(card.Name) + "    ⌄", () => Go(3));
+        gpu = ActionButton("", () => Go(3));
         gpu.FontFamily = View.FontFamily;
         gpu.FontWeight = FontWeight.SemiBold;
         gpu.MaxWidth = 720;
@@ -173,7 +173,17 @@ internal sealed partial class Launcher
         return button;
     }
 
-    private void Tool(string label, Action action) => actions.Children.Add(ActionButton(label.ToUpperInvariant(), action));
+    private void Tool(string label, Action action, string drawing = null)
+    {
+        var button = ActionButton(label.ToUpperInvariant(), action);
+        drawing ??= Localization.IsRightToLeft ? ArrowLeftIcon : ArrowIcon;
+        if (drawing != null)
+        {
+            button.Content = IconLabel(button, label.ToUpperInvariant(), drawing, 19);
+            Avalonia.Automation.AutomationProperties.SetName(button, label);
+        }
+        actions.Children.Add(button);
+    }
 
     private void Tab(string label, bool active, Action action, bool nav)
     {
@@ -217,15 +227,19 @@ internal sealed partial class Launcher
             DrawEntry(i);
         Highlight(Math.Clamp(selected, 0, Math.Max(0, entries.Count - 1)));
         bool ready = checks.All(c => c.Ok);
-        Avalonia.Automation.AutomationProperties.SetName(play, LaunchSupported && !ready ? Localization.T("action.diagnostic") : Localization.T("action.play"));
+        bool diagnose = LaunchSupported && !ready;
+        string playLabel = Localization.T(diagnose ? "action.diagnostic" : "action.play");
+        string secondaryLabel = Localization.T(page == 0 ? "action.verify" : "action.home");
+        Avalonia.Automation.AutomationProperties.SetName(play, playLabel);
+        Avalonia.Automation.AutomationProperties.SetName(secondary, secondaryLabel);
         play.Content = new Viewbox
         {
             StretchDirection = StretchDirection.DownOnly,
-            Child = new TextBlock { Text = LaunchSupported && !ready ? Localization.T("action.diagnostic").ToUpperInvariant()
-                : "▶  " + Localization.T("action.play").ToUpperInvariant() }
+            Child = IconLabel(play, playLabel.ToUpperInvariant(), diagnose ? ScanIcon : PlayIcon,
+                Compact ? 18 : 32, filled: !diagnose)
         };
-        secondary.Content = (page == 0 ? Localization.T("action.verify") : Localization.T("action.home")).ToUpperInvariant();
-        signal.Text = ready ? "✓" : "!";
+        secondary.Content = IconLabel(secondary, secondaryLabel.ToUpperInvariant(), page == 0 ? ScanIcon : BackIcon, 20);
+        signal.Content = VectorIcon(ready ? ReadyIcon : IssueIcon, 32, Accent);
         summary.Text = Localization.Format("status.summary", EngineLabel, profile.Name, checks.Count(c => c.Ok), checks.Count);
         play.IsEnabled = LaunchSupported;
         status.Text = !LaunchSupported ? Localization.Format("status.launchUnsupported", EngineCatalog.Names[Engine])
@@ -291,11 +305,9 @@ internal sealed partial class Launcher
                 });
             foreach (int direction in new[] { -1, 1 })
             {
-                string glyph = direction < 0 ? (rtl ? "›" : "‹") : (rtl ? "‹" : "›");
-                var arrow = ActionButton(glyph, () => Adjust(index, direction));
-                arrow.FontFamily = View.FontFamily;
-                arrow.FontSize = Compact ? 25 : 32;
-                arrow.FontWeight = FontWeight.Normal;
+                string drawing = (direction < 0) != rtl ? ChevronLeftIcon : ChevronRightIcon;
+                var arrow = ActionButton("", () => Adjust(index, direction));
+                arrow.Content = VectorIcon(drawing, 17, null, arrow);
                 arrow.Width = 36;
                 arrow.Height = Compact ? 40 : 52;
                 arrow.Margin = default;
@@ -306,7 +318,9 @@ internal sealed partial class Launcher
         }
         else if (row.Activate != null)
         {
-            value.Text += rtl ? "   ‹" : "   ›";
+            var chevron = VectorIcon(rtl ? ChevronLeftIcon : ChevronRightIcon, 17, null, select);
+            chevron.Margin = new Thickness(6, 0);
+            tail.Children.Add(chevron);
         }
         var face = new Border
         {
@@ -380,7 +394,7 @@ internal sealed partial class Launcher
         Display(helpTitle);
         play.FontFamily = DisplayFont;
         secondary.FontFamily = DisplayFont;
-        gpu.Content = "▣   " + HardwareDisplay(card.Name) + "    ⌄";
+        UpdateGraphicsButton();
         for (int i = 0; i < pageNames.Length; i++) pageNames[i] = PageName(i);
         updatingNavigation = true;
         compactNavigation.ItemsSource = pageNames;

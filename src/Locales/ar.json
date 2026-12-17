@@ -131,7 +131,6 @@
   "dialog.gameFolder.title": "المجلد الذي يحتوي على game_scarlett_master.exe",
   "dialog.engineArchive.title": "أرشيف المحرك",
   "dialog.install.confirm": "هل تريد تثبيت هذا الأرشيف الموثوق من أجل {0}؟ استخدم مصدرًا موثوقًا فقط؛ تحتوي الحزمة على برامج قابلة للتنفيذ. لا تُنسخ بيانات اللعبة.",
-  "dialog.install.confirmWpf": "هل تريد تثبيت هذا الأرشيف من أجل {0} في مجلد جديد؟\n\nاستخدم مصدرًا موثوقًا فقط؛ تحتوي الحزمة على برامج قابلة للتنفيذ ولا تُنسخ بيانات اللعبة.",
   "dialog.install.activate": "تم تثبيت الإصدار. هل تريد تفعيله الآن؟",
   "dialog.install.activateWithPath": "تم تثبيت الإصدار. هل تريد تفعيله الآن؟\n{0}",
   "dialog.install.title": "التثبيت",

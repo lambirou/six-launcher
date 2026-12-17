@@ -5,11 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
-#if NETFRAMEWORK
-using System.Web.Script.Serialization;
-#else
 using System.Text.Json;
-#endif
 
 namespace SixLauncher
 {
@@ -147,6 +143,14 @@ namespace SixLauncher
                 result.Success = false; result.MessageKey = "save.error.gameRunning"; return result;
             }
             SaveScanResult scan = SaveRepository.Scan(engine, package);
+            if (!scan.Accessible || (!scan.RootExists && before.Containers.Count > 0) ||
+                scan.Containers.Any(save => !save.IntegrityOk &&
+                    (save.Kind == SaveContainerKind.Game || before.Containers.ContainsKey(save.ContainerPath) ||
+                        save.ContainerName.StartsWith("SARC", StringComparison.OrdinalIgnoreCase))))
+            {
+                result.MessageKey = "save.error.accessDenied";
+                return result;
+            }
             var changed = new List<SaveContainerInfo>();
             foreach (SaveContainerInfo save in scan.Games)
             {
@@ -196,7 +200,9 @@ namespace SixLauncher
                 }
                 LarpPackage scanPackage = package != null && String.Equals(Path.GetFullPath(package.Root), Path.GetFullPath(snapshot.PackageRoot), StringComparison.OrdinalIgnoreCase)
                     ? package : (!String.IsNullOrWhiteSpace(snapshot.PackageRoot) && Directory.Exists(snapshot.PackageRoot)
-                        ? new LarpPackage(snapshot.PackageRoot, snapshot.Engine >= 2) : package);
+                        ? new LarpPackage(snapshot.PackageRoot, snapshot.Engine >= 2) : null);
+                if (scanPackage == null)
+                    return new AutoArchiveResult { MessageKey = "save.error.accessDenied" };
                 return ArchiveAfterExit(snapshot, snapshot.Engine, scanPackage);
             }
             catch (Exception error)
@@ -511,10 +517,19 @@ namespace SixLauncher
         private SaveOperationResult InstallStaged(string stage, string fingerprint, long totalBytes, string account, string title, string container,
             string targetSaves, string targetRoot, int targetEngine, SaveContainerInfo source = null, SaveArchiveInfo archive = null)
         {
+            if (File.Exists(JournalPath))
+            {
+                SaveTransferJournal pending = DeserializeJournal(File.ReadAllText(JournalPath, Encoding.UTF8));
+                if (pending != null && (pending.Status == "prepared" || pending.Status == "verified" ||
+                    pending.Status == "needsAttention" || pending.Status == "undoPrepared"))
+                    throw new IOException("A save operation is awaiting recovery");
+            }
             string targetContainer = Path.Combine(targetSaves, account, title, container);
             string backup = null;
             string oldPath = targetContainer + ".sixlauncher-old-" + Guid.NewGuid().ToString("N");
             string originalFingerprint = Directory.Exists(targetContainer) ? SaveRepository.HashDirectory(targetContainer) : "";
+            bool prepared = false;
+            bool verified = false;
             bool installed = false;
             bool movedOld = false;
             try
@@ -535,10 +550,11 @@ namespace SixLauncher
                     BackupFingerprint = backup == null ? "" : originalFingerprint,
                     DateUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
                 });
+                prepared = true;
+                if (!MatchesDirectory(targetContainer, originalFingerprint))
+                    throw new IOException("target changed during transfer");
                 if (Directory.Exists(targetContainer))
                 {
-                    if (!String.Equals(SaveRepository.HashDirectory(targetContainer), originalFingerprint, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("target changed during transfer");
                     Directory.Move(targetContainer, oldPath);
                     movedOld = true;
                 }
@@ -555,7 +571,7 @@ namespace SixLauncher
                     BackupFingerprint = backup == null ? "" : originalFingerprint,
                     DateUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
                 });
-                if (Directory.Exists(oldPath)) Directory.Delete(oldPath, true);
+                verified = true;
                 WriteJournal(new SaveTransferJournal
                 {
                     Status = "completed", TargetRoot = targetSaves, TargetContainer = targetContainer, BackupPath = backup,
@@ -564,6 +580,7 @@ namespace SixLauncher
                     BackupFingerprint = backup == null ? "" : originalFingerprint,
                     DateUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
                 });
+                TryDeleteDirectory(oldPath);
                 return new SaveOperationResult
                 {
                     Success = true, MessageKey = "save.note.transferred", BackupPath = backup, TargetPath = targetContainer,
@@ -572,6 +589,7 @@ namespace SixLauncher
             }
             catch
             {
+                if (verified) throw;
                 bool rolledBack = false;
                 try
                 {
@@ -582,7 +600,7 @@ namespace SixLauncher
                 catch (Exception) { }
                 try
                 {
-                    if (File.Exists(JournalPath)) WriteJournal(new SaveTransferJournal
+                    if (prepared) WriteJournal(new SaveTransferJournal
                     {
                         Status = rolledBack ? "rolledBack" : "needsAttention", TargetRoot = targetSaves,
                         TargetContainer = targetContainer, BackupPath = backup, StagePath = stage, OldPath = oldPath,
@@ -600,47 +618,23 @@ namespace SixLauncher
         public SaveOperationResult UndoLastTransfer()
         {
             if (!File.Exists(JournalPath)) return Failure("save.error.noUndo");
-            SaveTransferJournal journal = DeserializeJournal(File.ReadAllText(JournalPath, Encoding.UTF8));
-            if (journal == null || journal.Status != "completed" || String.IsNullOrWhiteSpace(journal.TargetRoot) || String.IsNullOrWhiteSpace(journal.TargetContainer))
-                return Failure("save.error.noUndo");
-            string root = Path.GetFullPath(journal.TargetRoot) + Path.DirectorySeparatorChar;
-            string target = Path.GetFullPath(journal.TargetContainer);
-            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return Failure("save.error.noUndo");
-            if (!String.IsNullOrWhiteSpace(journal.BackupPath) && !IsWithin(journal.BackupPath, BackupsDirectory))
-                return Failure("save.error.noUndo");
-            string temporary = target + ".sixlauncher-undo-" + Guid.NewGuid().ToString("N");
             try
             {
-                if (!String.IsNullOrWhiteSpace(journal.BackupPath) && Directory.Exists(journal.BackupPath) &&
-                    !String.IsNullOrEmpty(journal.BackupFingerprint) &&
-                    !String.Equals(SaveRepository.HashDirectory(journal.BackupPath), journal.BackupFingerprint, StringComparison.OrdinalIgnoreCase))
-                    return Failure("save.error.undoFailed", "The backup no longer matches its recorded fingerprint");
+                SaveTransferJournal journal = DeserializeJournal(File.ReadAllText(JournalPath, Encoding.UTF8));
+                if (journal == null || journal.Status != "completed")
+                    return Failure("save.error.noUndo");
+                if (!IsWithin(journal.TargetContainer, journal.TargetRoot))
+                    return Failure("save.error.noUndo");
+                ValidateUndoBackup(journal);
+                if (String.IsNullOrEmpty(journal.TargetFingerprint) ||
+                    !MatchesDirectory(journal.TargetContainer, journal.TargetFingerprint))
+                    return Failure("save.error.undoFailed", "The target has changed since the transfer");
                 journal.Status = "undoPrepared";
-                journal.UndoTempPath = temporary;
+                journal.UndoTempPath = journal.TargetContainer + ".sixlauncher-undo-" + Guid.NewGuid().ToString("N");
                 WriteJournal(journal);
-                if (Directory.Exists(target)) Directory.Move(target, temporary);
-                if (!String.IsNullOrWhiteSpace(journal.BackupPath) && Directory.Exists(journal.BackupPath))
-                {
-                    CopyDirectory(journal.BackupPath, target);
-                    if (!String.IsNullOrEmpty(journal.BackupFingerprint) &&
-                        !String.Equals(SaveRepository.HashDirectory(target), journal.BackupFingerprint, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("undo verification failed");
-                }
-                if (Directory.Exists(temporary)) Directory.Delete(temporary, true);
-                journal.Status = "undone";
-                journal.UndoTempPath = "";
-                WriteJournal(journal);
-                return new SaveOperationResult { Success = true, MessageKey = "save.note.undone", TargetPath = target };
+                return FinishUndo(journal, "save.note.undone");
             }
-            catch (Exception error)
-            {
-                try
-                {
-                    if (!Directory.Exists(target) && Directory.Exists(temporary)) Directory.Move(temporary, target);
-                }
-                catch (Exception) { }
-                return Failure("save.error.undoFailed", error.Message);
-            }
+            catch (Exception error) { return Failure("save.error.undoFailed", error.Message); }
         }
 
         public SaveOperationResult RecoverInterruptedTransfer()
@@ -659,28 +653,23 @@ namespace SixLauncher
                     !IsWithin(verifiedTarget, verifiedRoot) ||
                     (verifiedOld.Length != 0 && !IsWithin(verifiedOld, verifiedRoot)))
                     return Failure("save.error.recoveryFailed", "Unsafe verified journal path");
-                bool verified = Directory.Exists(verifiedTarget) && String.Equals(SaveRepository.HashDirectory(verifiedTarget),
-                    journal.TargetFingerprint ?? journal.SourceFingerprint, StringComparison.OrdinalIgnoreCase);
-                if (!verified)
+                try
                 {
-                    if (Directory.Exists(verifiedOld))
-                    {
-                        if (Directory.Exists(verifiedTarget)) Directory.Delete(verifiedTarget, true);
-                        Directory.Move(verifiedOld, verifiedTarget);
-                    }
-                    journal.Status = "recovered";
-                    journal.OldPath = "";
+                    if (!MatchesDirectory(verifiedTarget, journal.TargetFingerprint ?? journal.SourceFingerprint) ||
+                        !Directory.Exists(verifiedTarget))
+                        return Failure("save.error.recoveryFailed", "The verified target has changed");
+                    journal.Status = "completed";
                     WriteJournal(journal);
-                    return new SaveOperationResult { Success = true, MessageKey = "save.note.recovered", TargetPath = verifiedTarget };
+                    TryDeleteDirectory(verifiedOld);
+                    return null;
                 }
-                TryDeleteDirectory(verifiedOld);
-                journal.Status = "completed";
-                journal.OldPath = "";
-                WriteJournal(journal);
-                return null;
+                catch (Exception error) { return Failure("save.error.recoveryFailed", error.Message); }
             }
             if (journal.Status == "undoPrepared")
-                return RecoverInterruptedUndo(journal);
+            {
+                try { return FinishUndo(journal, "save.note.recovered"); }
+                catch (Exception error) { return Failure("save.error.recoveryFailed", error.Message); }
+            }
             if (journal.Status != "prepared" && journal.Status != "needsAttention") return null;
             string targetRoot = journal.TargetRoot ?? "";
             string target = journal.TargetContainer ?? "";
@@ -690,74 +679,88 @@ namespace SixLauncher
                 !IsWithin(target, targetRoot) || (stage.Length != 0 && !IsWithin(stage, targetRoot)) ||
                 (oldPath.Length != 0 && !IsWithin(oldPath, targetRoot)))
                 return Failure("save.error.recoveryFailed", "Unsafe transfer journal path");
-            string temporary = target + ".sixlauncher-recover-" + Guid.NewGuid().ToString("N");
+            string original = journal.OriginalFingerprint ?? "";
+            string displaced = target + ".sixlauncher-recover";
             try
             {
-                if (Directory.Exists(oldPath))
+                if (!MatchesDirectory(target, original))
                 {
-                    if (Directory.Exists(target)) Directory.Move(target, temporary);
-                    Directory.Move(oldPath, target);
-                    TryDeleteDirectory(temporary);
+                    if (Directory.Exists(target) && (String.IsNullOrEmpty(journal.SourceFingerprint) ||
+                        !MatchesDirectory(target, journal.SourceFingerprint) || Directory.Exists(displaced)))
+                        return Failure("save.error.recoveryFailed", "The target changed during transfer");
+                    if (original.Length > 0 && !MatchesDirectory(oldPath, original))
+                        return Failure("save.error.recoveryFailed", "The previous target is missing or has changed");
+                    if (Directory.Exists(target)) Directory.Move(target, displaced);
+                    if (original.Length > 0) Directory.Move(oldPath, target);
                 }
-                else if (Directory.Exists(target))
-                {
-                    string current = SaveRepository.HashDirectory(target);
-                    bool originalUntouched = !String.IsNullOrEmpty(journal.OriginalFingerprint) &&
-                        String.Equals(current, journal.OriginalFingerprint, StringComparison.OrdinalIgnoreCase);
-                    if (!originalUntouched && String.Equals(current, journal.SourceFingerprint, StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (!String.IsNullOrWhiteSpace(journal.BackupPath) && Directory.Exists(journal.BackupPath))
-                        {
-                            string temporaryBackup = target + ".sixlauncher-recover-" + Guid.NewGuid().ToString("N");
-                            Directory.Move(target, temporaryBackup);
-                            CopyDirectory(journal.BackupPath, target);
-                            TryDeleteDirectory(temporaryBackup);
-                        }
-                        else Directory.Delete(target, true);
-                    }
-                }
-                TryDeleteDirectory(stage);
+                if (!MatchesDirectory(target, original))
+                    return Failure("save.error.recoveryFailed", "Recovery verification failed");
                 journal.Status = "recovered";
                 WriteJournal(journal);
-                return new SaveOperationResult { Success = true, MessageKey = "save.note.recovered", TargetPath = target };
-            }
-            catch (Exception error)
-            {
-                TryDeleteDirectory(temporary);
-                return Failure("save.error.recoveryFailed", error.Message);
-            }
-        }
-
-        private SaveOperationResult RecoverInterruptedUndo(SaveTransferJournal journal)
-        {
-            string target = journal.TargetContainer ?? "";
-            string temporary = journal.UndoTempPath ?? "";
-            string targetRoot = journal.TargetRoot ?? "";
-            string backup = journal.BackupPath ?? "";
-            if (String.IsNullOrWhiteSpace(target) || String.IsNullOrWhiteSpace(targetRoot) || !IsWithin(target, targetRoot) ||
-                (temporary.Length != 0 && !IsWithin(temporary, Path.GetDirectoryName(target) ?? "")))
-                return Failure("save.error.recoveryFailed", "Unsafe undo journal path");
-            if (backup.Length != 0 && !IsWithin(backup, BackupsDirectory))
-                return Failure("save.error.recoveryFailed", "Unsafe undo backup path");
-            try
-            {
-                if (!String.IsNullOrWhiteSpace(backup) && Directory.Exists(backup))
-                {
-                    if (!String.IsNullOrEmpty(journal.BackupFingerprint) &&
-                        !String.Equals(SaveRepository.HashDirectory(backup), journal.BackupFingerprint, StringComparison.OrdinalIgnoreCase))
-                        return Failure("save.error.recoveryFailed", "The backup does not match its journal fingerprint");
-                    if (Directory.Exists(target)) Directory.Delete(target, true);
-                    CopyDirectory(backup, target);
-                }
-                else if (Directory.Exists(target))
-                    Directory.Delete(target, true);
-                TryDeleteDirectory(temporary);
-                journal.Status = "undone";
-                journal.UndoTempPath = "";
-                WriteJournal(journal);
+                TryDeleteDirectory(displaced);
+                TryDeleteDirectory(stage);
                 return new SaveOperationResult { Success = true, MessageKey = "save.note.recovered", TargetPath = target };
             }
             catch (Exception error) { return Failure("save.error.recoveryFailed", error.Message); }
+        }
+
+        private static bool MatchesDirectory(string path, string fingerprint)
+        {
+            return String.IsNullOrEmpty(fingerprint)
+                ? !Directory.Exists(path) && !File.Exists(path)
+                : Directory.Exists(path) && String.Equals(SaveRepository.HashDirectory(path), fingerprint, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private string ValidateUndoBackup(SaveTransferJournal journal)
+        {
+            string fingerprint = journal.BackupFingerprint ?? journal.OriginalFingerprint;
+            if (String.IsNullOrWhiteSpace(journal.BackupPath))
+            {
+                if (!String.IsNullOrEmpty(fingerprint) || !String.IsNullOrEmpty(journal.OriginalFingerprint))
+                    throw new IOException("The expected backup is missing");
+                return "";
+            }
+            if (!IsWithin(journal.BackupPath, BackupsDirectory) || String.IsNullOrEmpty(fingerprint) ||
+                !MatchesDirectory(journal.BackupPath, fingerprint))
+                throw new IOException("The backup is missing or does not match its recorded fingerprint");
+            return fingerprint;
+        }
+
+        private SaveOperationResult FinishUndo(SaveTransferJournal journal, string successKey)
+        {
+            string target = journal.TargetContainer;
+            string temporary = journal.UndoTempPath;
+            if (!IsWithin(target, journal.TargetRoot) || String.IsNullOrEmpty(temporary) ||
+                !temporary.StartsWith(target + ".sixlauncher-undo-", StringComparison.OrdinalIgnoreCase) ||
+                !String.Equals(Path.GetDirectoryName(target), Path.GetDirectoryName(temporary), StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Unsafe undo journal path");
+
+            string original = ValidateUndoBackup(journal);
+            string stage = temporary + ".stage";
+            if (!MatchesDirectory(target, original))
+            {
+                if (Directory.Exists(target) && (Directory.Exists(temporary) ||
+                    String.IsNullOrEmpty(journal.TargetFingerprint) || !MatchesDirectory(target, journal.TargetFingerprint)))
+                    throw new IOException("The target changed during undo");
+                if (original.Length > 0 && !MatchesDirectory(stage, original))
+                {
+                    TryDeleteDirectory(stage);
+                    CopyDirectory(journal.BackupPath, stage);
+                    if (!MatchesDirectory(stage, original)) throw new IOException("Undo verification failed");
+                }
+                if (Directory.Exists(target))
+                {
+                    if (!MatchesDirectory(target, journal.TargetFingerprint)) throw new IOException("The target changed during undo");
+                    Directory.Move(target, temporary);
+                }
+                if (original.Length > 0) Directory.Move(stage, target);
+            }
+            if (!MatchesDirectory(target, original)) throw new IOException("Undo verification failed");
+            journal.Status = "undone";
+            WriteJournal(journal);
+            TryDeleteDirectory(temporary);
+            TryDeleteDirectory(stage);
+            return new SaveOperationResult { Success = true, MessageKey = successKey, TargetPath = target };
         }
 
         public bool CanUndo
@@ -871,7 +874,19 @@ namespace SixLauncher
         private void WriteJournal(SaveTransferJournal journal)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(JournalPath));
-            File.WriteAllText(JournalPath, Serialize(journal), new UTF8Encoding(false));
+            string temporary = JournalPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                byte[] data = Encoding.UTF8.GetBytes(Serialize(journal));
+                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(data, 0, data.Length);
+                    stream.Flush(true);
+                }
+                if (File.Exists(JournalPath)) File.Replace(temporary, JournalPath, null);
+                else File.Move(temporary, JournalPath);
+            }
+            finally { TryDeleteFile(temporary); }
         }
 
         private static SaveTransferJournal DeserializeJournal(string text)
@@ -891,14 +906,8 @@ namespace SixLauncher
             catch (Exception) { }
         }
 
-#if NETFRAMEWORK
-        private static readonly JavaScriptSerializer Serializer = new JavaScriptSerializer { MaxJsonLength = 8388608 };
-        private static string Serialize<T>(T value) { return Serializer.Serialize(value); }
-        private static T Deserialize<T>(string text) where T : class { return Serializer.Deserialize<T>(text.TrimStart('\uFEFF')); }
-#else
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions { IncludeFields = true };
         private static string Serialize<T>(T value) { return JsonSerializer.Serialize(value, JsonOptions); }
         private static T Deserialize<T>(string text) where T : class { return JsonSerializer.Deserialize<T>(text.TrimStart('\uFEFF'), JsonOptions); }
-#endif
     }
 }

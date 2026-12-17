@@ -26,7 +26,7 @@ internal sealed partial class Launcher
     private StackPanel headerDrag;
     private Button diagnosticsButton;
     private readonly TextBlock brand = Label("SIXLAUNCHER", 33, Brushes.White);
-    private readonly TextBlock signal = Label("", 32, Accent);
+    private readonly ContentControl signal = new();
     private readonly TextBlock summary = Label("", 17, Muted);
     private readonly StackPanel captions = new() { Orientation = Orientation.Horizontal };
     private Button minimizeButton, maximizeButton, closeButton;
@@ -79,18 +79,18 @@ internal sealed partial class Launcher
                 else View.BeginMoveDrag(e);
             };
             captions.Children.Add(new Border { Width = 1, Height = 26, Background = Line, Margin = new Thickness(12, 0, 6, 0) });
-            minimizeButton = Caption("─", Localization.T("window.minimize"), () => View.WindowState = WindowState.Minimized);
+            minimizeButton = Caption(MinimizeIcon, Localization.T("window.minimize"), () => View.WindowState = WindowState.Minimized);
             captions.Children.Add(minimizeButton);
-            maximizeButton = Caption("□", Localization.T("window.maximize"), ToggleMaximize);
+            maximizeButton = Caption(MaximizeIcon, Localization.T("window.maximize"), ToggleMaximize);
             View.PropertyChanged += (_, e) =>
             {
                 if (e.Property != Window.WindowStateProperty) return;
                 bool full = View.WindowState == WindowState.Maximized;
-                maximizeButton.Content = full ? "❐" : "□";
+                maximizeButton.Content = VectorIcon(full ? RestoreIcon : MaximizeIcon, 20, null, maximizeButton);
                 Describe(maximizeButton, full ? Localization.T("window.restore") : Localization.T("window.maximize"));
             };
             captions.Children.Add(maximizeButton);
-            closeButton = Caption("×", Localization.T("window.close"), View.Close);
+            closeButton = Caption(CloseIcon, Localization.T("window.close"), View.Close);
             captions.Children.Add(closeButton);
             Grid.SetColumn(captions, 2);
             header.Children.Add(captions);
@@ -107,12 +107,10 @@ internal sealed partial class Launcher
         Avalonia.Automation.AutomationProperties.SetName(button, text);
     }
 
-    private Button Caption(string glyph, string name, Action action)
+    private Button Caption(string drawing, string name, Action action)
     {
-        var button = ActionButton(glyph, action);
-        button.FontFamily = FontFamily.Default;
-        button.FontWeight = FontWeight.Normal;
-        button.FontSize = 22;
+        var button = ActionButton("", action);
+        button.Content = VectorIcon(drawing, 20, null, button);
         button.Margin = default;
         Describe(button, name);
         return button;
@@ -223,7 +221,7 @@ internal sealed partial class Launcher
         if (toast.IsVisible) dismiss.Start();
     }
 
-    // Match the WPF design surface at desktop sizes. Narrow windows use logical pixels
+    // Use the full design surface at desktop sizes. Narrow windows use logical pixels
     // and keep tabs and actions inside the settings scroller.
     private void SetLayout(double width, double height)
     {

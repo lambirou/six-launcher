@@ -64,9 +64,9 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           ditto -x -k dist/*.zip bundle
-          codesign --verify --deep --strict bundle/SixLauncher/SixLauncher.app
-          plutil -lint bundle/SixLauncher/SixLauncher.app/Contents/Info.plist
-          bundle/SixLauncher/SixLauncher.app/Contents/MacOS/SixLauncher --smoke-test
+          codesign --verify --deep --strict bundle/six-launcher/SixLauncher.app
+          plutil -lint bundle/six-launcher/SixLauncher.app/Contents/Info.plist
+          bundle/six-launcher/SixLauncher.app/Contents/MacOS/SixLauncher --smoke-test
       - uses: actions/upload-artifact@v6
         with:
           name: sixlauncher-${{ matrix.rid }}

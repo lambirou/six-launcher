@@ -1,6 +1,6 @@
 # SixLauncher — feuille de route du 17 décembre 2026
 
-Proposition pour Avalonia v3 et WPF v2. Chaque lot peut être livré séparément. Commencer la reconnaissance des sauvegardes en parallèle du catalogue. Attendre la validation des formats avant d’autoriser les transferts.
+Cette proposition visait Avalonia v3 et WPF v2. Avalonia est désormais la seule interface du projet. Chaque lot peut être livré séparément. Commencer la reconnaissance des sauvegardes en parallèle du catalogue. Attendre la validation des formats avant d’autoriser les transferts.
 
 ## 1. Recenser les réglages et les formats par version
 
@@ -58,13 +58,11 @@ Parcours proposé — choisir une partie ou une archive → sélectionner le mot
 
 ## Contrôles avant livraison
 
-Compléter src/Avalonia/LauncherSmokeTest.cs et tests/Sprint.ps1 avec des profils anciens et les quatre moteurs simulés. Exécuter les deux suites à chaque changement partagé.
+Exécuter la suite Avalonia après chaque changement partagé. Elle utilise des profils de test et les quatre moteurs simulés.
 
 ~~~powershell
 dotnet build SixLauncher.csproj
 dotnet run --project SixLauncher.csproj -- --smoke-test
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Sprint.ps1
 ~~~
 
 Compléter sous Windows avec des parties de test isolées et documenter dans le README les réglages disponibles, les langues, les routes vérifiées et la procédure de récupération.

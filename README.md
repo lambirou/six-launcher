@@ -17,31 +17,20 @@
 
 SixLauncher brings **LARP AMD, LarpCity, Vodka Vodka RDNA and Others** together. Compare graphics profiles, install engine builds side by side and switch back to a working setup without rebuilding your configuration.
 
-![SixLauncher home screen with engine selection, active profile and launch controls](docs/screenshots/wpf-home.png)
-
-_SixLauncher 2 for Windows (WPF) · Home screen with the game title blurred._
-
-| Profiles                                                                                                         | Graphics settings                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| [![Duplicate an existing Windows profile](docs/screenshots/wpf-profiles.png)](docs/screenshots/wpf-profiles.png) | [![Adjust console and display settings on Windows](docs/screenshots/wpf-settings.png)](docs/screenshots/wpf-settings.png) |
-
-<details>
-<summary>Preview SixLauncher 3 · Windows, macOS and Linux (Avalonia)</summary>
+SixLauncher uses Avalonia on Windows, macOS and Linux.
 
 ![SixLauncher home screen with engine selection, active profile and launch controls](docs/screenshots/home.png)
-
-</details>
 
 > [!IMPORTANT]
 > **Game launch is available on Windows only.** On macOS and Linux you can manage profiles, switch builds and check Windows packages for missing files. SixLauncher bundles .NET and Avalonia. Supply your own engine packages and game files.
 
 ## Download SixLauncher 3
 
-Choose the archive ending in the suffix below from [GitHub Releases](https://github.com/lambirou/six-launcher/releases). Extract the entire archive before opening the app.
+Choose the archive ending in the suffix below from [GitHub Releases](https://github.com/lambirou/six-launcher/releases). Extract the entire archive before opening the app. Each archive extracts to a `six-launcher` folder. On Windows the launcher reads base engine builds from `apps/` and stores its profiles, imported versions, saves and logs in `data/` beside the executable.
 
 | Platform            | Archive suffix       | Open              |
 | ------------------- | -------------------- | ----------------- |
-| Windows x64         | `win-x64.zip`        | `SixLauncher.exe` |
+| Windows x64         | `win-x64.zip`        | `six-launcher.exe` |
 | macOS Apple Silicon | `osx-arm64.zip`      | `SixLauncher.app` |
 | macOS Intel         | `osx-x64.zip`        | `SixLauncher.app` |
 | Linux x64           | `linux-x64.tar.gz`   | `SixLauncher`     |
@@ -51,7 +40,7 @@ Linux requires an X11 or XWayland desktop session. The macOS preview is a develo
 
 ## Quick start
 
-The interface follows the Windows display language when it is supported. You can override it from **Accueil → Langue de l’interface** (Home → Interface language). English, French, Spanish, Portuguese (Brazil), Simplified Chinese and Arabic are available, with a right-to-left layout for Arabic. A manual choice is saved by SixLauncher without changing your game profiles. The labels below use the French interface with English in parentheses.
+The interface follows the system display language when it is supported. You can override it from **Accueil → Langue de l’interface** (Home → Interface language). English, French, Spanish, Portuguese (Brazil), Simplified Chinese and Arabic are available, with a right-to-left layout for Arabic. A manual choice is saved by SixLauncher without changing your game profiles. The labels below use the French interface with English in parentheses.
 
 1. Open **Moteurs** (Engines), select an engine and choose **Importer un ZIP**. Pick a trusted local archive and confirm activation. You can also open the engine folder and install your package manually.
 2. On **Accueil** (Home), check your engine and profile. Select **Dossier du jeu** and choose the folder containing `game_scarlett_master.exe`.
@@ -161,7 +150,6 @@ dotnet run --project SixLauncher.csproj
 | [src/UI](src/UI/)             | Shared pages and actions                                                        |
 | [src/Locales](src/Locales/)   | Embedded interface translations for the six supported languages                 |
 | [src/Avalonia](src/Avalonia/) | Version 3 desktop interface and [smoke test](src/Avalonia/LauncherSmokeTest.cs) |
-| [src/WPF](src/WPF/)           | Legacy Windows interface                                                        |
 
 Create a branch in your fork and open a focused pull request. Describe the problem and how you tested the change. Include before-and-after screenshots for visual changes. Keep engine packages, game files and personal data out of the repository.
 
@@ -178,44 +166,6 @@ python package.py dist/win-x64 win-x64 3.0.0
 Replace all three occurrences of `win-x64` with your target runtime identifier. [package.py](package.py) writes the archive and SHA-256 checksum to `dist/`. Run the published executable with `--smoke-test` in a desktop session. On macOS, look inside `SixLauncher.app/Contents/MacOS/`.
 
 The [release workflow](.github/workflows/release.yml) builds all five targets and prepares a draft release for version tags.
-
-</details>
-
-<details>
-<summary><strong>Version 2 · Legacy Windows WPF guide</strong></summary>
-
-### Sprint Crépuscule
-
-Version 2 targets Windows x64 and .NET Framework 4.8. It uses `apps/larp-amd`, `apps/larpcity-amd`, `apps/vodka` and `apps/vodka-rdna`. The file `dist/six-launcher.ini` selects the base LARP AMD folder under `apps/`. Engines and game data remain external.
-
-- **Window controls** sit next to the GPU name. Drag the header to move the window or double-click to maximize and restore it. Drag the edges to resize.
-- **Accueil** lets you select an engine, profile and game folder. **Actuel** starts with the existing engine settings. Each engine, GPU, video memory and primary resolution combination has its own profiles. **Matériel** suggests a starting point. The displayed frame rate is a target.
-- **Profiles** retain edits until you apply them with **Ctrl+S** or **Jouer**. Import in-game changes with **Profils → Reprendre les réglages du moteur**.
-- **Navigation** uses the keyboard shortcuts above. On XInput controllers, use **LB / RB**, the D-pad, **A / B**, **X** for subtabs and **Y** to play. Windows dialogs may require a keyboard or mouse.
-- **Diagnostic** checks game files, engine files, dependencies and shaders. **Historique** keeps the last 300 attempts. Select a row for details. A successful process start does not guarantee in-game stability.
-- **Moteurs** imports trusted ZIP files into separate folders. Confirm activation, switch builds with the arrows or choose **Version initiale**. Saves and caches stay in place. Vodka reuses missing local libraries only when their hashes match the manifest. If a shader folder is missing, the launcher reuses local shaders from the same engine.
-- **Sauvegardes** separates **Réglages et commandes** (profile JSON snapshots and native settings ZIP archives, including `controls.ini`, `user.env`, native INI/config files and the applicable settings) from **Parties** (game saves, portable archives, safety backups, undo and authenticated recovery). Restore a settings snapshot and apply it with **Ctrl+S**. Game progress is managed separately.
-
-Keep the project’s `data/` folder during upgrades. It contains `sixlauncher.json`, `backups/`, `versions/` and `logs/`.
-
-### Build and test
-
-Run from the project root with Windows PowerShell and .NET Framework 4.8 installed.
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Sprint.ps1 -LocalPackages
-```
-
-The build creates `dist/six-launcher.exe`, the default test target. Omit `-LocalPackages` to use only temporary fixtures. With the flag, tests also inspect local packages read-only and extract available archives into a temporary folder. Only a mock executable receives the launch command.
-
-### Rebuild the Windows ZIP
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\package-windows.ps1 -Version v2.0.0
-```
-
-The script builds and tests the executable, then writes a ZIP and SHA-256 checksum to `dist/`. The archive contains the executable, `six-launcher.ini` and this guide. Building requires no engine or game files.
 
 </details>
 

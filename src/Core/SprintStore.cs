@@ -3,11 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-#if NETFRAMEWORK
-using System.Web.Script.Serialization;
-#else
 using System.Text.Json;
-#endif
 
 namespace SixLauncher
 {
@@ -49,15 +45,9 @@ namespace SixLauncher
         public readonly SprintState State;
         private readonly string statePath;
         private byte[] previous;
-#if NETFRAMEWORK
-        private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 8388608 };
-        private T Deserialize<T>(string text) { return json.Deserialize<T>(text); }
-        private byte[] Serialize<T>(T item) { return Encoding.UTF8.GetBytes(json.Serialize(item)); }
-#else
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions { IncludeFields = true };
         private T Deserialize<T>(string text) => JsonSerializer.Deserialize<T>(text.TrimStart('\uFEFF'), JsonOptions);
         private byte[] Serialize<T>(T item) => JsonSerializer.SerializeToUtf8Bytes(item, JsonOptions);
-#endif
 
         public SprintStore(string directory)
         {

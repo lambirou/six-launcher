@@ -131,7 +131,6 @@
   "dialog.gameFolder.title": "Dossier contenant game_scarlett_master.exe",
   "dialog.engineArchive.title": "Archive moteur",
   "dialog.install.confirm": "Installer cette archive de confiance pour {0} ? Utilise uniquement une source de confiance. Le paquet contient des programmes exécutables. Les données du jeu ne sont pas copiées.",
-  "dialog.install.confirmWpf": "Installer cette archive pour {0} dans un nouveau dossier ?\n\nUtilise uniquement une source de confiance. Le paquet contient des programmes exécutables. Les données du jeu ne sont pas copiées.",
   "dialog.install.activate": "Version installée. L’activer maintenant ?",
   "dialog.install.activateWithPath": "Version installée. L’activer maintenant ?\n{0}",
   "dialog.install.title": "Installation",

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -10,6 +11,30 @@ internal sealed partial class Launcher
 {
     internal void VerifyDesktop()
     {
+        using (var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://SixLauncher/Assets/SixLauncher.ico")))
+        using (var reader = new BinaryReader(icon))
+        {
+            Require(reader.ReadUInt16() == 0 && reader.ReadUInt16() == 1, "En-tête ICO invalide");
+            int count = reader.ReadUInt16();
+            var sizes = new HashSet<int>();
+            for (int i = 0; i < count; i++)
+            {
+                int width = reader.ReadByte();
+                int height = reader.ReadByte();
+                Require(width == height, "L’icône de fenêtre doit être carrée");
+                sizes.Add(width == 0 ? 256 : width);
+                reader.ReadBytes(14);
+            }
+            Require(new[] { 24, 30, 36, 42, 48, 60, 72, 96 }.All(sizes.Contains),
+                "Tailles d’icône manquantes pour la barre des tâches Windows");
+        }
+        var graphicsContent = (StackPanel)gpu.Content;
+        Require(graphicsContent.Children.Count == 3 && graphicsContent.Children[0] is Viewbox &&
+            graphicsContent.Children[1] is TextBlock && graphicsContent.Children[2] is Viewbox,
+            "L’en-tête doit afficher une icône de carte graphique et un chevron autour du libellé");
+        if (OperatingSystem.IsWindows())
+            Require(new[] { minimizeButton, maximizeButton, closeButton }.All(button => button.Content is Viewbox),
+                "Les commandes de fenêtre doivent utiliser des icônes vectorielles");
         var resourceErrors = Localization.ValidateResources();
         Require(resourceErrors.Count == 0, "Catalogues de langue incomplets : " + string.Join("; ", resourceErrors));
         Require(Localization.ResolveCode("unknown-language") == "en", "Langue inconnue non ramenée à l’anglais");
@@ -60,6 +85,7 @@ internal sealed partial class Launcher
         string activeProfile = profile.Name;
         int activeEngine = Engine;
         VerifySaveManagement();
+        VerifyLegacyProfileAndDefaults();
         foreach (string code in Localization.SupportedCodes)
         {
             SetLanguage(code);
@@ -113,6 +139,14 @@ internal sealed partial class Launcher
         content.Measure(new Size(width, height));
         content.Arrange(new Rect(0, 0, width, height));
         content.UpdateLayout();
+        foreach (var child in actions.Children)
+        {
+            var action = child as Button;
+            var icon = action?.Content as StackPanel;
+            Require(action != null && icon != null && icon.Children.FirstOrDefault() is Viewbox &&
+                icon.Children.OfType<Viewbox>().First().Bounds.Width > 0,
+                "Une action n’utilise pas l’icône vectorielle de la maquette sur " + PageName(page));
+        }
         Require(compactNavigation.IsVisible == compact && navigation.IsVisible != compact,
             "Navigation inadaptée à " + width);
         int expectedHelpColumn = compact ? 0 : (Localization.IsRightToLeft ? 0 : 1);
@@ -182,7 +216,114 @@ internal sealed partial class Launcher
         SaveOperationResult restored = verified.RestoreArchive(verifiedArchive, 1, targetPackage, targetRoot);
         Require(restored.Success && SaveRepository.HashDirectory(restored.TargetPath) == scan.Latest.Fingerprint,
             "Restauration d’archive incorrecte (Avalonia)");
+        string extra = Path.Combine(restored.TargetPath, "new-progress");
+        File.WriteAllText(extra, "Progression depuis la restauration");
+        string changed = SaveRepository.HashDirectory(restored.TargetPath);
+        Require(!verified.UndoLastTransfer().Success && SaveRepository.HashDirectory(restored.TargetPath) == changed,
+            "L’annulation doit préserver une progression modifiée (Avalonia)");
+        File.Delete(extra);
         Require(verified.UndoLastTransfer().Success, "Annulation de restauration incorrecte (Avalonia)");
+
+        SaveOperationResult first = verified.RestoreArchive(verifiedArchive, 1, targetPackage, targetRoot);
+        SaveOperationResult second = verified.RestoreArchive(verifiedArchive, 1, targetPackage, targetRoot);
+        Require(first.Success && second.Success && Directory.Exists(second.BackupPath), "Secours de restauration absent (Avalonia)");
+        Directory.Move(second.BackupPath, second.BackupPath + ".unavailable");
+        string journal = File.ReadAllText(verified.JournalPath);
+        Require(!verified.UndoLastTransfer().Success && File.ReadAllText(verified.JournalPath) == journal &&
+            SaveRepository.HashDirectory(second.TargetPath) == scan.Latest.Fingerprint,
+            "L’annulation sans secours doit préserver la cible et le journal (Avalonia)");
+
+        var json = new JsonSerializerOptions { IncludeFields = true };
+        var transaction = JsonSerializer.Deserialize<SaveTransferJournal>(journal, json)!;
+        transaction.Status = "verified";
+        transaction.OldPath = transaction.TargetContainer + ".sixlauncher-old-smoke";
+        AddFile(transaction.OldPath, "progress");
+        string previousFingerprint = SaveRepository.HashDirectory(transaction.OldPath);
+        File.WriteAllText(verified.JournalPath, JsonSerializer.Serialize(transaction, json));
+        File.WriteAllText(extra, "Progression divergente");
+        Require(verified.RecoverInterruptedTransfer() is { Success: false } && File.Exists(extra) &&
+            SaveRepository.HashDirectory(transaction.OldPath) == previousFingerprint,
+            "La reprise doit signaler une cible divergente et préserver les deux dossiers");
+        File.Delete(extra);
+        if (OperatingSystem.IsWindows())
+        {
+            using var locked = File.Open(verified.JournalPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Require(verified.RecoverInterruptedTransfer() is { Success: false } &&
+                SaveRepository.HashDirectory(transaction.OldPath) == previousFingerprint &&
+                SaveRepository.HashDirectory(second.TargetPath) == scan.Latest.Fingerprint,
+                "Un échec d’écriture du journal doit préserver les deux dossiers");
+        }
+        Require(verified.RecoverInterruptedTransfer() == null && !Directory.Exists(transaction.OldPath),
+            "La reprise doit finir après la libération du journal");
+
+        transaction.Status = "undoPrepared";
+        transaction.UndoTempPath = transaction.TargetContainer + ".sixlauncher-undo-smoke";
+        Directory.Move(transaction.TargetContainer, transaction.UndoTempPath);
+        File.WriteAllText(verified.JournalPath, JsonSerializer.Serialize(transaction, json));
+        Require(verified.RecoverInterruptedTransfer() is { Success: false } &&
+            SaveRepository.HashDirectory(transaction.UndoTempPath) == scan.Latest.Fingerprint,
+            "La reprise d’une annulation sans secours doit préserver le dossier déplacé");
+        Directory.Move(second.BackupPath + ".unavailable", second.BackupPath);
+        Require(verified.RecoverInterruptedTransfer() is { Success: true } &&
+            SaveRepository.HashDirectory(second.TargetPath) == scan.Latest.Fingerprint &&
+            !Directory.Exists(transaction.UndoTempPath),
+            "La reprise de l’annulation doit remettre en place le secours vérifié");
+
+        int previousEngine = Engine;
+        Choose(0);
+        string tieRoot = Path.Combine(sourcePackage.Root, "data", "7952987A", "saves");
+        WriteSyntheticSave(tieRoot, account, title, "SARC0000", "v1", 1, recentTime, "Première");
+        WriteSyntheticSave(tieRoot, account, title, "SARC0001", "v1", 1, recentTime, "Seconde");
+        entries.Clear();
+        BuildSavesPage();
+        Require(currentSave == null && selectedSavePath.Length == 0,
+            "Une égalité ne doit présélectionner aucune partie (Avalonia)");
+        entries.Single(entry => entry.Title == Localization.T("save.source")).Change(1);
+        entries.Clear();
+        BuildSavesPage();
+        Require(currentSave != null && currentSave.ContainerPath == selectedSavePath,
+            "La sélection explicite d’une partie à égalité doit être conservée (Avalonia)");
+        selectedSavePath = "";
+        var snapshot = SaveRepository.Capture(0, sourcePackage);
+        manager.WritePendingAutoArchive(snapshot);
+        Directory.Move(tieRoot, tieRoot + ".unavailable");
+        Require(!manager.ArchiveAfterExit(snapshot, 0, sourcePackage).Success &&
+            File.Exists(manager.PendingAutoArchivePath),
+            "Un dossier de sauvegarde indisponible doit préserver l’instantané");
+        Directory.Move(tieRoot + ".unavailable", tieRoot);
+        WriteSyntheticSave(tieRoot, account, title, "SARC0001", "v1", 1, recentTime + 1, "Progression");
+        Require(manager.RecoverPendingAutoArchive(sourcePackage) is { Success: true, Archived: true } &&
+            !File.Exists(manager.PendingAutoArchivePath),
+            "L’archivage différé doit reprendre après le retour du dossier");
+        Choose(previousEngine);
+    }
+
+    private void VerifyLegacyProfileAndDefaults()
+    {
+        string legacy = Path.Combine(Path.GetDirectoryName(store.Root), "legacy-profile.json");
+        File.WriteAllText(legacy, """
+            {"Name":"Profil historique","Hardware":"Profil de test","Engine":0,"Values":{"rate":"60"},"Keys":{"MoveUp":"Z"}}
+            """, new UTF8Encoding(true));
+        PlayerProfile loaded = store.Restore(legacy);
+        Require(loaded.Name == "Profil historique" && loaded.Values["rate"] == "60" && loaded.Keys["MoveUp"] == "Z",
+            "Les profils historiques en UTF-8 avec BOM doivent rester lisibles");
+
+        var city = catalog.Get(1, "");
+        string settings = Path.Combine(city.Root, "data", "7952987A", "settings.ini");
+        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
+        File.WriteAllText(settings, """
+            [picture]
+            ; Values: default, off, on.
+            texture_quality = on
+            unknown_fixture = preserve
+            """);
+        var options = SettingCatalog.Sections(1, city).SelectMany(section => section.Settings).ToArray();
+        var values = new Dictionary<string, string> { ["texture_quality"] = "on", ["unknown_fixture"] = "preserve" };
+        Require(options.Any(option => option.Key == "unknown_fixture" && !option.HasKnownDefault),
+            "Un réglage natif sans défaut documenté doit rester accessible");
+        SettingCatalog.ResetDefaults(options, 1, city, values);
+        Require(values["texture_quality"] == "default" && values["unknown_fixture"] == "preserve",
+            "La réinitialisation doit préserver les valeurs sans défaut documenté");
     }
 
     private static string WriteSyntheticSave(string savesRoot, string account, string title, string container, string version, int type, long timestamp, string name)

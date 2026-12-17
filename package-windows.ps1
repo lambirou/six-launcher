@@ -1,30 +1,21 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('\Av[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?\z')]
-    [string]$Version = 'v2.0.0',
+    [string]$Version = 'v3.0.0',
     [string]$OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $PSScriptRoot 'dist' }
-$windowsPowerShell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$exe = Join-Path $PSScriptRoot 'dist\six-launcher.exe'
-$archiveName = "SixLauncher-$Version-windows-x64.zip"
-$archive = Join-Path $OutputDirectory $archiveName
-
-& $windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1')
+$versionNumber = $Version.Substring(1)
+$project = Join-Path $PSScriptRoot 'SixLauncher.csproj'
+$publish = Join-Path $PSScriptRoot 'dist\win-x64'
+& dotnet publish $project -c Release -r win-x64 --self-contained "-p:Version=$versionNumber" -o $publish
 if ($LASTEXITCODE -ne 0) { throw 'Compilation de SixLauncher impossible.' }
 
-& $windowsPowerShell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'tests/Sprint.ps1')
-if ($LASTEXITCODE -ne 0) { throw 'Echec des tests SixLauncher.' }
+$exe = Join-Path $publish 'SixLauncher.exe'
+$test = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru -Wait
+if ($test.ExitCode -ne 0) { throw 'Échec des tests SixLauncher.' }
 
-$files = @(
-    $exe
-    (Join-Path $PSScriptRoot 'dist\six-launcher.ini')
-    (Join-Path $PSScriptRoot 'README.md')
-)
-$null = New-Item -ItemType Directory -Path $OutputDirectory -Force
-Compress-Archive -LiteralPath $files -DestinationPath $archive -Force
-$hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -LiteralPath "$archive.sha256" -Encoding ASCII -Value "$hash  $archiveName"
-Get-Item -LiteralPath $archive, "$archive.sha256"
+& python (Join-Path $PSScriptRoot 'package.py') $publish win-x64 $versionNumber --output $OutputDirectory
+if ($LASTEXITCODE -ne 0) { throw 'Impossible de creer le paquet SixLauncher.' }

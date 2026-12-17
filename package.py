@@ -14,6 +14,8 @@ from pathlib import Path
 
 RUNTIMES = ("win-x64", "osx-arm64", "osx-x64", "linux-x64", "linux-arm64")
 ROOT = Path(__file__).resolve().parent
+STAGING_NAME = "six-launcher"
+PORTABLE_FOLDERS = ("apps", "data")
 
 
 def bundle_mac(source, target, version):
@@ -38,6 +40,17 @@ def bundle_mac(source, target, version):
         subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
 
 
+def portable_layout(staging):
+    """Add the files every release archive must contain, as modelled by
+    dist/SixLauncher-Archive-Sample: the default engine selector plus the
+    empty engine and state folders preserved by their Git placeholders."""
+    shutil.copy2(ROOT / "dist" / "six-launcher.ini", staging / "six-launcher.ini")
+    for folder in PORTABLE_FOLDERS:
+        target = staging / folder
+        target.mkdir()
+        shutil.copy2(ROOT / folder / ".gitignore", target / ".gitignore")
+
+
 def package(source, runtime, version, output):
     apphost = "SixLauncher.exe" if runtime.startswith("win-") else "SixLauncher"
     is_mac = runtime.startswith("osx-")
@@ -58,14 +71,16 @@ def package(source, runtime, version, output):
     destination = output / name
     with tempfile.TemporaryDirectory(prefix="sixlauncher-package-", dir=output) as temp:
         scratch = Path(temp)
-        staging = scratch / "SixLauncher"
+        staging = scratch / STAGING_NAME
         staging.mkdir()
-        shutil.copy2(ROOT / "README.md", staging)
+        portable_layout(staging)
         if runtime.startswith("osx-"):
             bundle_mac(source, staging, version)
             shutil.copy2(ROOT / "src/Assets/Anton/OFL.txt", staging / "Anton-OFL.txt")
         else:
-            shutil.copytree(source, staging, dirs_exist_ok=True)
+            shutil.copytree(source, staging, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.pdb"))
+            if runtime.startswith("win-"):
+                (staging / apphost).replace(staging / "six-launcher.exe")
             if is_linux:
                 (staging / apphost).chmod(0o755)
 

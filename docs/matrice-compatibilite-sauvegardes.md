@@ -26,10 +26,10 @@ Les tests automatisés utilisent ASAV v2 et enregistrent une route synthétique 
 
 | État | Signification | Reprise automatique |
 | --- | --- | --- |
-| `prepared` | La cible a été copiée en secours et le dossier temporaire est prêt ; l’ancien dossier peut avoir été déplacé | Restaure l’ancien dossier ou la sauvegarde vérifiée |
-| `verified` | La nouvelle cible est vérifiée ; l’ancien dossier peut rester à nettoyer | Vérifie l’empreinte de la cible puis termine le nettoyage |
+| `prepared` | La cible a été copiée en secours et le dossier temporaire est prêt ; l’ancien dossier peut avoir été déplacé | Rétablit l’ancien dossier après vérification de son empreinte |
+| `verified` | La nouvelle cible est vérifiée ; l’ancien dossier peut rester à nettoyer | Vérifie l’empreinte de la cible, inscrit la fin du transfert puis nettoie l’ancien dossier |
 | `completed` | Transfert terminé et annulable | Aucune action automatique |
-| `undoPrepared` | L’annulation a déplacé la cible et peut être interrompue avant de recopier la sauvegarde | Restaure la sauvegarde vérifiée et retire le dossier temporaire |
+| `undoPrepared` | L’annulation est en cours et la cible transférée peut se trouver dans un dossier temporaire | Vérifie le secours, prépare et vérifie sa copie, puis termine l’annulation avant de nettoyer les dossiers temporaires |
 | `needsAttention` | Le rollback ou une vérification a échoué | Tente une restauration sûre, sinon conserve les dossiers et signale l’erreur |
 
 Toute empreinte inattendue, sauvegarde de secours absente ou corrompue conduit à conserver les fichiers et à demander une inspection manuelle. Le jeu doit être fermé avant toute reprise.

@@ -131,7 +131,6 @@
   "dialog.gameFolder.title": "包含 game_scarlett_master.exe 的文件夹",
   "dialog.engineArchive.title": "引擎压缩包",
   "dialog.install.confirm": "要为 {0} 安装这个可信压缩包吗？请仅使用可信来源；软件包包含可执行程序，游戏数据不会被复制。",
-  "dialog.install.confirmWpf": "要将此压缩包以新文件夹安装到 {0} 吗？\n\n请仅使用可信来源；软件包包含可执行程序，不会复制游戏数据。",
   "dialog.install.activate": "版本已安装。现在启用吗？",
   "dialog.install.activateWithPath": "版本已安装。现在启用吗？\n{0}",
   "dialog.install.title": "安装",

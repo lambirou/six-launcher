@@ -574,14 +574,10 @@ namespace SixLauncher
             }
             catch (DecoderFallbackException)
             {
-#if NETFRAMEWORK
-                var fallback = Encoding.Default;
-#else
                 // Windows packages can contain legacy INI files without a BOM.
                 // Use a reversible byte mapping when there is no Windows code page.
                 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
                 var fallback = OperatingSystem.IsWindows() ? Encoding.GetEncoding(0) : Encoding.Latin1;
-#endif
                 return new ConfigFile(path, bytes, fallback.GetString(bytes), fallback);
             }
         }

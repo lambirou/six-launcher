@@ -5,11 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-#if NETFRAMEWORK
-using System.Web.Script.Serialization;
-#else
 using System.Text.Json;
-#endif
 
 namespace SixLauncher
 {
@@ -109,8 +105,14 @@ namespace SixLauncher
                 string source = File.Exists(controls) ? controls : template;
                 if (File.Exists(source))
                 {
+                    var defaults = ReadIniSchema(template, "controls.ini", true, true)
+                        .ToDictionary(entry => entry.Key, entry => entry.DefaultValue, StringComparer.OrdinalIgnoreCase);
                     foreach (NativeSettingEntry entry in ReadIniSchema(source, "controls.ini", true))
+                    {
+                        string value;
+                        if (defaults.TryGetValue(entry.Key, out value)) entry.DefaultValue = value;
                         map[entry.Key] = entry;
+                    }
                 }
                 string style = Path.Combine(package.Root, settings.Replace("settings.ini", "menu_style.ini"));
                 if (File.Exists(style))
@@ -204,7 +206,7 @@ namespace SixLauncher
             map[key] = entry;
         }
 
-        private static List<NativeSettingEntry> ReadIniSchema(string path, string relativeFile, bool controls)
+        private static List<NativeSettingEntry> ReadIniSchema(string path, string relativeFile, bool controls, bool template = false)
         {
             var result = new List<NativeSettingEntry>();
             if (!File.Exists(path)) return result;
@@ -254,14 +256,8 @@ namespace SixLauncher
                 }
                 entry.FreeText = entry.Choices.Count == 0;
                 entry.AllowCustom = entry.FreeText;
-                if (entry.Choices.Count > 0)
-                {
-                    var preferred = entry.Choices.FirstOrDefault(item => String.Equals(item.Key, "default", StringComparison.OrdinalIgnoreCase));
-                    entry.DefaultValue = preferred.Key ?? entry.Choices[0].Key;
-                }
-                else entry.DefaultValue = "";
-                if (controls && entry.Choices.Count > 0 && entry.Choices.Any(item => item.Key == current))
-                    entry.DefaultValue = current;
+                entry.DefaultValue = template ? current : entry.Choices
+                    .FirstOrDefault(item => String.Equals(item.Key, "default", StringComparison.OrdinalIgnoreCase)).Key;
                 result.Add(entry);
             }
             return result;
@@ -351,9 +347,8 @@ namespace SixLauncher
                         string explicitDefault = GetString(row, "dflt");
                         if (explicitDefault.Length == 0 && source == "controls") explicitDefault = GetString(row, "ph");
                         if (explicitDefault.Length > 0) entry.DefaultValue = explicitDefault;
-                        else if (entry.Choices.Count > 0) entry.DefaultValue = entry.Choices.Any(c => c.Key == "default") ? "default" : entry.Choices[0].Key;
+                        else if (entry.Choices.Any(c => c.Key == "default")) entry.DefaultValue = "default";
                         else if (ini != null) entry.DefaultValue = ini.DefaultValue;
-                        else entry.DefaultValue = "";
                         NativeSettingEntry existing;
                         if (byKey.TryGetValue(key, out existing) && hidden) continue;
                         byKey[key] = entry;
@@ -366,15 +361,10 @@ namespace SixLauncher
 
         private static object ParseJson(string text)
         {
-#if NETFRAMEWORK
-            return new JavaScriptSerializer { MaxJsonLength = 8388608 }.DeserializeObject(text);
-#else
             using (JsonDocument document = JsonDocument.Parse(text))
                 return ConvertJson(document.RootElement);
-#endif
         }
 
-#if !NETFRAMEWORK
         private static object ConvertJson(JsonElement element)
         {
             switch (element.ValueKind)
@@ -401,7 +391,6 @@ namespace SixLauncher
                     return null;
             }
         }
-#endif
 
         private static List<object> GetList(Dictionary<string, object> map, string key)
         {

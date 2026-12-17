@@ -131,7 +131,6 @@
   "dialog.gameFolder.title": "Folder containing game_scarlett_master.exe",
   "dialog.engineArchive.title": "Engine archive",
   "dialog.install.confirm": "Install this trusted archive for {0}? Only use a trusted source; the package contains executable programs.",
-  "dialog.install.confirmWpf": "Install this archive for {0} into a new folder?\n\nOnly use a trusted source. The package contains executable programs. Game data is not copied.",
   "dialog.install.activate": "Version installed. Activate it now?",
   "dialog.install.activateWithPath": "Version installed. Activate it now?\n{0}",
   "dialog.install.title": "Installation",

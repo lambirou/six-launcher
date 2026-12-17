@@ -40,9 +40,7 @@ namespace SixLauncher
             return true;
         }
 
-#if !NETFRAMEWORK
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-#endif
         public static GraphicsCard Detect()
         {
             var cards = new List<GraphicsCard>();
@@ -68,9 +66,7 @@ namespace SixLauncher
                 ?? cards.FirstOrDefault() ?? new GraphicsCard("Carte graphique non détectée", 0, "");
         }
 
-#if !NETFRAMEWORK
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-#endif
         private static int ReadMemory(string name)
         {
             const string key = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";

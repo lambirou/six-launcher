@@ -4,11 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
-#if NETFRAMEWORK
-using System.Web.Script.Serialization;
-#else
 using System.Text.Json;
-#endif
 
 namespace SixLauncher
 {
@@ -234,12 +230,7 @@ namespace SixLauncher
                     stream = null;
                     text = reader.ReadToEnd();
                 }
-#if NETFRAMEWORK
-                var serializer = new JavaScriptSerializer { MaxJsonLength = 4194304 };
-                Dictionary<string, string> parsed = serializer.Deserialize<Dictionary<string, string>>(text);
-#else
                 Dictionary<string, string> parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(text);
-#endif
                 return parsed ?? empty;
             }
             catch (Exception)

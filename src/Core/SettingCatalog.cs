@@ -122,7 +122,7 @@ namespace SixLauncher
                         if (!merged.Any(item => String.Equals(item.Key, value, StringComparison.OrdinalIgnoreCase)))
                             merged.Add(new KeyValuePair<string, string>(value, choice.Value));
                     }
-                    string defaultValue = entry.DefaultValue;
+                    string defaultValue = entry.DefaultValue ?? (existing.HasKnownDefault ? existing.DefaultValue : null);
                     if (String.Equals(existing.Key, "rate", StringComparison.OrdinalIgnoreCase) || String.Equals(existing.Key, "profile", StringComparison.OrdinalIgnoreCase))
                         defaultValue = existing.DefaultValue;
                     else if (String.Equals(defaultValue, "default", StringComparison.OrdinalIgnoreCase) &&
@@ -182,7 +182,7 @@ namespace SixLauncher
             IDictionary<string, string> values)
         {
             foreach (Setting option in settings)
-                if (IsAvailable(option, engine, package)) values[option.Key] = option.DefaultValue;
+                if (option.HasKnownDefault && IsAvailable(option, engine, package)) values[option.Key] = option.DefaultValue;
             if (engine == 0 && package != null && !package.IsVodka && !package.IsLarpCity)
                 MenuSettings.ResetFixes(values, package.Version() == "4.5.1", package.UsesNewDefaults());
             if (engine == 0)

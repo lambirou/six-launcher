@@ -2,11 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-#if NETFRAMEWORK
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-#endif
 
 namespace SixLauncher
 {
@@ -158,8 +153,7 @@ namespace SixLauncher
                 .OrderByDescending(item=>item.GameDateUtc??item.FileDateUtc??DateTime.MinValue).ToList();
             var archives=manager.ListArchives();
             if(saveTarget<0||saveTarget>3)saveTarget=Engine;
-            currentSave=saves.FirstOrDefault(item=>item.ContainerPath==selectedSavePath)??scan.Latest??saves.FirstOrDefault();
-            if(currentSave!=null)selectedSavePath=currentSave.ContainerPath;
+            currentSave=saves.FirstOrDefault(item=>item.ContainerPath==selectedSavePath)??scan.Latest;
             currentArchive=archives.FirstOrDefault(item=>item.FilePath==selectedArchivePath)??archives.FirstOrDefault();
             if(currentArchive!=null)selectedArchivePath=currentArchive.FilePath;
 
@@ -170,12 +164,20 @@ namespace SixLauncher
                 Row(Localization.T("save.root.absent"),Localization.T("save.none"),Localization.T("save.root.absentHelp")+"\n"+scan.SavesRoot);
             else if(saves.Count==0)
                 Row(Localization.T("save.noneTitle"),Localization.T("save.none"),Localization.T("save.noneHelp")+"\n"+scan.SavesRoot);
+            else if(currentSave==null && saves.Count==1)
+                Row(Localization.T("save.source"),saves[0].DisplayName,SaveDetails(saves[0]),
+                    ()=>{selectedSavePath=saves[0].ContainerPath;Render();});
             else
             {
-                int index=Math.Max(0,saves.IndexOf(currentSave));
-                Cycle(Localization.T("save.source"),currentSave.DisplayName+" · "+SaveDateText(currentSave),SaveDetails(currentSave),index,saves.Count,
-                    direction=>{int next=(index+direction+saves.Count)%saves.Count;selectedSavePath=saves[next].ContainerPath;});
-                Row(Localization.T("save.details"),SaveDateText(currentSave)+" · "+SaveIntegrityText(currentSave),SaveDetails(currentSave));
+                int index=saves.IndexOf(currentSave);
+                Cycle(Localization.T("save.source"),currentSave==null?Localization.T("save.none"):currentSave.DisplayName+" · "+SaveDateText(currentSave),
+                    currentSave==null?Localization.T("save.tieHelp"):SaveDetails(currentSave),index,saves.Count,
+                    direction=>{
+                        int next=index<0?(direction<0?saves.Count-1:0):(index+direction+saves.Count)%saves.Count;
+                        selectedSavePath=saves[next].ContainerPath;
+                    });
+                if(currentSave!=null)
+                    Row(Localization.T("save.details"),SaveDateText(currentSave)+" · "+SaveIntegrityText(currentSave),SaveDetails(currentSave));
             }
 
             var latestCandidates=currentSave==null?scan.LatestCandidates:
@@ -238,7 +240,7 @@ namespace SixLauncher
             Row(Localization.T("save.undo"),manager.CanUndo?Localization.T("save.undoAvailable"):Localization.T("save.undoUnavailable"),
                 Localization.T("save.undoHelp"),UndoLastSaveTransfer);
 
-            Tool(Localization.T("action.archiveSave"),ArchiveSelectedSaveDialog);
+            Tool(Localization.T("action.archiveSave"),ArchiveSelectedSaveDialog,PlusIcon);
             Tool(Localization.T("action.transferSave"),TransferSelectedSave);
         }
 
@@ -327,6 +329,7 @@ namespace SixLauncher
             string message=Localization.Format("save.transfer.confirm",currentSave.DisplayName,SaveDateText(currentSave),EngineCatalog.Names[target]);
             if(existing!=null&&existing.GameDateUtc.HasValue&&currentSave.GameDateUtc.HasValue&&existing.GameDateUtc.Value>currentSave.GameDateUtc.Value)
                 message+="\n\n"+Localization.Format("save.transfer.newer",SaveDateText(existing));
+            message+=ComparisonDetails(SaveDetails(currentSave),target,targetPackage,targetAccount,existing);
             ConfirmThen(message,()=>{
                 SaveOperationResult result=SaveManagerForApp().TransferSaveToAccount(currentSave,target,targetPackage,targetAccount);
                 Note(ResultText(result));Render();
@@ -345,10 +348,20 @@ namespace SixLauncher
             string message=Localization.Format("save.restore.confirm",currentArchive.Name,EngineCatalog.Names[target]);
             if(existing!=null&&existing.GameDateUtc.HasValue&&currentArchive.GameDateUtc.HasValue&&existing.GameDateUtc.Value>currentArchive.GameDateUtc.Value)
                 message+="\n\n"+Localization.Format("save.transfer.newer",SaveDateText(existing));
+            message+=ComparisonDetails(ArchiveDetails(currentArchive),target,targetPackage,targetAccount,existing);
             ConfirmThen(message,()=>{
                 SaveOperationResult result=SaveManagerForApp().RestoreArchiveToAccount(currentArchive,target,targetPackage,targetAccount);
                 Note(ResultText(result));Render();
             });
+        }
+
+        private string ComparisonDetails(string source, int target, LarpPackage targetPackage, string account, SaveContainerInfo existing)
+        {
+            return "\n\n"+Localization.T("save.source")+"\n"+source+
+                "\n\n"+Localization.T("save.target")+"\n"+
+                Localization.Format("save.detail.engine",EngineCatalog.Names[target],EngineCatalog.VersionOf(targetPackage))+"\n"+
+                Localization.T("save.targetAccount")+" · "+account+"\n"+
+                (existing==null?Localization.T("save.none"):existing.DisplayName+" · "+SaveDateText(existing));
         }
 
         private void EngineRow()
@@ -371,7 +384,9 @@ namespace SixLauncher
                     var items=Sections().First().Settings;
                     Option(items.First(x=>x.Key==(Engine==1?"profile":"resolution")));
                     Option(items.First(x=>x.Key=="rate"));
-                    Tool(Localization.T("action.manageProfiles"),()=>Go(1));Tool(Localization.T("action.advancedSettings"),()=>Go(2));Tool(Localization.T("action.gameFolder"),Browse);
+                    Tool(Localization.T("action.manageProfiles"),()=>Go(1),PenIcon);
+                    Tool(Localization.T("action.advancedSettings"),()=>Go(2));
+                    Tool(Localization.T("action.gameFolder"),Browse);
                     break;
                 case 1:
                     EngineRow();
@@ -380,7 +395,7 @@ namespace SixLauncher
                     Row(Localization.T("profile.duplicate"),Localization.T("value.create"),Localization.T("profile.duplicateHelp"),()=>EditName(false));
                     Row(Localization.T("profile.rename"),profile.Name,Localization.T("profile.renameHelp"),()=>EditName(true));
                     Row(Localization.T("profile.fromEngine"),Localization.T("value.import"),Localization.T("profile.fromEngineHelp"),()=>{AddProfile(FromDisk(Localization.T("profile.default.imported")));Go(1);});
-                    Tool(Localization.T("action.edit"),()=>Go(2));Tool(Localization.T("action.applyToEngine"),Apply);Tool(Localization.T("action.save"),Backup);
+                    Tool(Localization.T("action.edit"),()=>Go(2),PenIcon);Tool(Localization.T("action.applyToEngine"),Apply);Tool(Localization.T("action.save"),Backup,SaveIcon);
                     break;
                 case 2:
                     var groups=Sections().ToArray();
@@ -408,9 +423,9 @@ namespace SixLauncher
                             if(!profile.Keys.TryGetValue(k,out value))value="";
                             Row(label,String.IsNullOrEmpty(value)?Localization.T("binding.default"):value,Localization.T("binding.help"),()=>EditBinding(k,label,value));
                         }
-                    Tool(Localization.T("action.apply")+" • Ctrl+S",Apply);
-                    Tool(Localization.T("action.search"),PromptSearch);
-                    Tool(Localization.T("action.resetSection"),ResetSection);
+                    Tool(Localization.T("action.apply")+" • Ctrl+S",Apply,CheckIcon);
+                    Tool(Localization.T("action.search"),PromptSearch,ScanIcon);
+                    Tool(Localization.T("action.resetSection"),ResetSection,BackIcon);
                     break;
                 case 3:
                     var recommendation=profile.Copy(Localization.T("profile.default.recommended"));Recommend(recommendation,0);
@@ -422,7 +437,7 @@ namespace SixLauncher
                     Row(Localization.T("hardware.driver"),String.IsNullOrEmpty(card.Driver)?Localization.T("hardware.unknown"):card.Driver,Localization.T("hardware.driverHelp"));
                     Row(Localization.T("hardware.display"),HardwareDisplay(screen),Localization.T("hardware.displayHelp"));
                     Row(Localization.T("hardware.createRecommended"),Engine==1?"Series "+v["profile"].ToUpperInvariant():v["upscaler"].ToUpperInvariant(),desc,()=>{AddProfile(recommendation);Go(1);});
-                    Tool(Localization.T("action.createRecommended"),()=>{AddProfile(recommendation);Go(1);});
+                    Tool(Localization.T("action.createRecommended"),()=>{AddProfile(recommendation);Go(1);},PlusIcon);
                     break;
                 case 4:
                     for(int i=0;i<4;i++)
@@ -434,7 +449,7 @@ namespace SixLauncher
                                 d=>Activate(j,ids[(ids.IndexOf(id)+d+ids.Count)%ids.Count]));
                         else Row(EngineCatalog.Names[i],EngineCatalog.VersionOf(p),p.Root+"\n\n"+Localization.T("engine.useHelp"));
                     }
-                    Tool(Localization.T("action.use"),()=>{Choose(selected);Go(0);});Tool(Localization.T("action.importZip"),Install);Tool(Localization.T("action.baseVersion"),()=>{Activate(selected,"");Render();});
+                    Tool(Localization.T("action.use"),()=>{Choose(selected);Go(0);},CheckIcon);Tool(Localization.T("action.importZip"),Install,PlusIcon);Tool(Localization.T("action.baseVersion"),()=>{Activate(selected,"");Render();},BackIcon);
                     Tool(Localization.T("action.folder"),()=>OpenFolder(catalog.Get(selected,catalog.Active(selected)).Root));
                     break;
                 case 5:
@@ -443,15 +458,15 @@ namespace SixLauncher
                     foreach(var c in checks)
                         Row(c.Title,c.Ok?Localization.T("diagnostics.present"):Localization.T("diagnostics.check"),c.Info,c==checks[0]?(Action)Browse:null);
                     Row(Localization.T("diagnostics.engineFolder"),EngineCatalog.Names[Engine],package.Root,()=>OpenFolder(package.Root));
-                    Tool(Localization.T("action.recheck"),()=>{Go(5);Note(checks.All(c=>c.Ok)?Localization.T("note.checksPassed"):Localization.T("note.issueDetected"));});Tool(Localization.T("action.gameFolder"),Browse);
+                    Tool(Localization.T("action.recheck"),()=>{Go(5);Note(checks.All(c=>c.Ok)?Localization.T("note.checksPassed"):Localization.T("note.issueDetected"));},ScanIcon);Tool(Localization.T("action.gameFolder"),Browse);
                     if(LaunchSupported&&!package.IsVodka&&package.HasOriginalScript)Tool(Localization.T("action.engineTool"),()=>{EnsureClosed();using(package.StartOriginal()){}});
                     break;
                 case 6:
                     if(State.History.Count==0)Row(Localization.T("history.noneTitle"),"",Localization.T("history.noneHelp"));
                     foreach(var run in State.History)
                         Row(run.Date+"   "+run.Engine,RunResultLabel(run.Result),run.Profile+"\n"+run.Detail+"\n\n"+run.Folder,()=>OpenLog(store.LogPath(run)));
-                    Tool(Localization.T("action.engineLogs"),()=>OpenFolder(package.LogsDirectory));
-                    Tool(Localization.T("action.latestLog"),()=>OpenLog(package.PlayLog));Tool(Localization.T("action.exportLogs"),()=>Export(true));
+                    Tool(Localization.T("action.engineLogs"),()=>OpenFolder(package.LogsDirectory),HistoryIcon);
+                    Tool(Localization.T("action.latestLog"),()=>OpenLog(package.PlayLog),HistoryIcon);Tool(Localization.T("action.exportLogs"),()=>Export(true),SaveIcon);
                     break;
                 case 7:
                     if(group>1)group=0;
@@ -466,50 +481,11 @@ namespace SixLauncher
                         Row(saved.Name,EngineCatalog.Names[saved.Engine]+" · "+Localization.FormatDate(File.GetLastWriteTime(path)),
                             HardwareDisplay(saved.Hardware)+"\n\n"+Localization.T("backups.restoreHelp"),()=>Restore(path));
                     }
-                    Tool(Localization.T("action.importProfile"),ImportProfile);Tool(Localization.T("action.folder"),()=>OpenFolder(Path.Combine(store.Root,"backups")));
+                    Tool(Localization.T("action.importProfile"),ImportProfile,CopyIcon);Tool(Localization.T("action.folder"),()=>OpenFolder(Path.Combine(store.Root,"backups")));
                     Row(Localization.T("action.exportZip"),Localization.T("value.create"),Localization.T("backups.exportHelp"),()=>Export(false));
                     Row(Localization.T("action.importZip"),Localization.T("value.import"),Localization.T("backups.importHelp"),ImportArchive);
                     break;
             }
         }
-#if NETFRAMEWORK
-        private void PromptSearch()
-        {
-            var entry=Prompt(Localization.T("action.search"),settingSearch,80);
-            if(entry==null)return;
-            settingSearch=entry;selected=0;Render();
-        }
-        private void EditBinding(string key,string label,string value)
-        {
-            var entry=Prompt(label,value,100);
-            if(entry==null)return;
-            profile.Keys[key]=LarpPackage.ValidateBindings(new Dictionary<string,string>{{key,entry}})[key];
-            store.Save();Render();
-        }
-
-        private string Prompt(string caption,string initial,int max)
-        {
-            var window=new Window{Owner=View,Title=caption,Width=490,Height=210,ResizeMode=ResizeMode.NoResize,
-                WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(78,40,94)),Foreground=Brushes.White,
-                FlowDirection=Localization.IsRightToLeft?FlowDirection.RightToLeft:FlowDirection.LeftToRight};
-            var stack=new StackPanel{Margin=new Thickness(22)};
-            var input=new TextBox{Text=initial,FontSize=18,Padding=new Thickness(6),MaxLength=max,Margin=new Thickness(0,12,0,14)};
-            var save=new Button{IsDefault=true,Content=Localization.T("action.validate"),Background=new SolidColorBrush(Color.FromRgb(255,169,217)),Foreground=Dark,Padding=new Thickness(16,6,16,6),FontSize=16,HorizontalAlignment=HorizontalAlignment.Right};
-            save.Click+=(s,e)=>window.DialogResult=true;
-            window.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape)window.Close();};
-            stack.Children.Add(Label(caption,18));stack.Children.Add(input);stack.Children.Add(save);
-            window.Content=stack;window.Loaded+=(s,e)=>{input.Focus();input.SelectAll();};
-            return window.ShowDialog()==true?input.Text.Trim():null;
-        }
-        private void EditName(bool rename)
-        {
-            var name=Prompt(rename?Localization.T("profile.rename"):Localization.T("profile.newName"),rename?profile.Name:Unique(Localization.T("profile.default.copy")),36);
-            if(name==null)return;
-            if(name.Length==0||Profiles.Any(p=>(!rename||p!=profile)&&String.Equals(p.Name,name,StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException(Localization.T("error.profileName"));
-            if(rename){profile.Name=name;SelectProfile(profile);}else AddProfile(profile.Copy(name));
-            Go(1);
-        }
-#endif
     }
 }
