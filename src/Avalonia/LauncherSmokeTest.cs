@@ -71,6 +71,8 @@ internal sealed partial class Launcher
             "Navigation inadaptée à " + width);
         Require(Grid.GetRow(help) == (compact ? 1 : 0) && Grid.GetColumn(help) == (compact ? 0 : 1),
             "Aide mal positionnée à " + width);
+        Require(heading.Children[0].Bounds.Width > 50 && heading.Children[0].Bounds.Height > 12,
+            "Titre de page masqué sur " + Pages[page]);
         Require(help.IsVisible == (compact || page != 0) && context.IsVisible == (!compact && page != 0),
             "Visibilité du panneau d’aide ou du contexte incorrecte");
         Require(faces.Count == entries.Count && faces[selected].Surface.Background == Selection,

@@ -20,7 +20,7 @@ internal sealed partial class Launcher
     };
     private readonly Grid surface = new();
     private readonly Grid root = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
-    private readonly Grid heading = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+    private readonly Grid heading = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
     private readonly TextBlock brand = Label("SIXLAUNCHER", 33, Brushes.White);
     private readonly TextBlock signal = Label("", 32, Accent);
     private readonly TextBlock summary = Label("", 17, Muted);
@@ -129,6 +129,7 @@ internal sealed partial class Launcher
         context.TextTrimming = TextTrimming.CharacterEllipsis;
         context.TextWrapping = TextWrapping.NoWrap;
         context.HorizontalAlignment = HorizontalAlignment.Right;
+        context.MaxWidth = 390;
         context.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(context, 1);
         heading.Children.Add(new Viewbox
@@ -278,7 +279,6 @@ internal sealed partial class Launcher
     private void UpdateHeading()
     {
         bool front = page == 0;
-        heading.ColumnDefinitions = new ColumnDefinitions(front || Compact ? "*,0" : "Auto,*");
         title.Text = Pages[page].ToUpperInvariant();
         title.FontSize = Compact ? 23 : front ? 74 : 30;
         title.TextWrapping = TextWrapping.NoWrap;
