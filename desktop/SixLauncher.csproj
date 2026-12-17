@@ -6,6 +6,7 @@
     <Version>3.0.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>../src/assets/SixLauncher.ico</ApplicationIcon>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../dist/</BaseOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />

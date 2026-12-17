@@ -21,6 +21,8 @@ jobs:
           - { rid: osx-arm64, runner: macos-15 }
           - { rid: osx-x64, runner: macos-15-intel }
     runs-on: ${{ matrix.runner }}
+    env:
+      RID: ${{ matrix.rid }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -34,23 +36,21 @@ jobs:
           python-version: '3.12'
       - name: Compiler et empaqueter
         shell: pwsh
-        env:
-          RID: ${{ matrix.rid }}
         run: |
           $version = '3.0.0'
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME.Substring(1) }
           if ($version -notmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?\z') {
             throw "Tag de version invalide"
           }
-          dotnet publish desktop/SixLauncher.csproj -c Release -r $env:RID --self-contained -p:Version=$version -o publish
+          dotnet publish desktop/SixLauncher.csproj -c Release -r $env:RID --self-contained -p:Version=$version -o "dist/$env:RID"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python desktop/package.py publish $env:RID $version
+          python desktop/package.py "dist/$env:RID" $env:RID $version
           exit $LASTEXITCODE
       - name: Tester la version autonome Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $test = Start-Process -FilePath ./publish/SixLauncher.exe -ArgumentList '--smoke-test' -NoNewWindow -PassThru -Wait
+          $test = Start-Process -FilePath "./dist/$env:RID/SixLauncher.exe" -ArgumentList '--smoke-test' -NoNewWindow -PassThru -Wait
           exit $test.ExitCode
       - name: Tester la version autonome Linux
         if: runner.os == 'Linux'
@@ -59,7 +59,7 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y xvfb xauth
           fi
-          xvfb-run -a ./publish/SixLauncher --smoke-test
+          xvfb-run -a "./dist/$RID/SixLauncher" --smoke-test
       - name: Vérifier le bundle macOS
         if: runner.os == 'macOS'
         run: |
@@ -70,7 +70,11 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: sixlauncher-${{ matrix.rid }}
-          path: dist/*
+          path: |
+            dist/SixLauncher-v*.zip
+            dist/SixLauncher-v*.zip.sha256
+            dist/SixLauncher-v*.tar.gz
+            dist/SixLauncher-v*.tar.gz.sha256
           if-no-files-found: error
 
   release:

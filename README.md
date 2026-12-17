@@ -4,6 +4,8 @@
 
 Choisis l’archive correspondant à ton système dans les [releases GitHub](https://github.com/lambirou/six-launcher/releases). Chaque archive inclut .NET et les bibliothèques Avalonia du lanceur. Les moteurs et le dossier du jeu se configurent séparément.
 
+Le dépôt Git reste à la racine du projet. Les exécutables, publications et archives générés sont déposés dans `dist/`, avec le fichier de configuration suivi `dist/six-launcher.ini`.
+
 | Système | Archive | Ouvrir |
 | --- | --- | --- |
 | Windows x64 | `win-x64.zip` | Extraire puis ouvrir `SixLauncher.exe` |
@@ -33,15 +35,15 @@ Sur Mac et Linux, les écrans de gestion et le diagnostic des paquets Windows re
 ### Construire et tester la version Avalonia
 
 ```powershell
-dotnet publish desktop/SixLauncher.csproj -c Release -r win-x64 --self-contained -o publish
-python desktop/package.py publish win-x64 3.0.0-preview.2
+dotnet publish desktop/SixLauncher.csproj -c Release -r win-x64 --self-contained -o dist/win-x64
+python desktop/package.py dist/win-x64 win-x64 3.0.0-preview.2
 ```
 
-Remplace `win-x64` par le RID cible. Le script produit l’archive et son empreinte SHA-256. Exécute le lanceur autonome avec `--smoke-test` depuis une session graphique pour vérifier les huit écrans à plusieurs largeurs, les quatre moteurs factices, la persistance de l’état et l’import ZIP. Sur Mac, l’exécutable est dans `SixLauncher.app/Contents/MacOS/`. GitHub Actions construit les cinq cibles et prépare un brouillon sur les tags de version.
+Remplace `win-x64` par le RID cible. La publication et l’exécutable sont déposés dans `dist/<rid>/`, puis le script produit l’archive et son empreinte SHA-256 dans `dist/`. Exécute le lanceur autonome avec `--smoke-test` depuis une session graphique pour vérifier les huit écrans à plusieurs largeurs, les quatre moteurs factices, la persistance de l’état et l’import ZIP. Sur Mac, l’exécutable est dans `SixLauncher.app/Contents/MacOS/`. GitHub Actions construit les cinq cibles et prépare un brouillon sur les tags de version.
 
 ## Sprint Crépuscule WPF (version 2)
 
-SixLauncher est un lanceur WPF pour Windows x64 et .NET Framework 4.8. Il utilise les dossiers `apps/larp-amd`, `apps/larpcity-amd`, `apps/vodka` et `apps/vodka-rdna`. Le fichier `six-launcher.txt` désigne le dossier de base de LARP AMD sous `apps`. Les moteurs et les données du jeu restent externes à l’exécutable.
+SixLauncher est un lanceur WPF pour Windows x64 et .NET Framework 4.8. Il utilise les dossiers `apps/larp-amd`, `apps/larpcity-amd`, `apps/vodka` et `apps/vodka-rdna`. Le fichier `dist/six-launcher.ini` désigne le dossier de base de LARP AMD sous `apps`. Les moteurs et les données du jeu restent externes à l’exécutable.
 
 ### Utilisation
 
@@ -54,7 +56,7 @@ SixLauncher est un lanceur WPF pour Windows x64 et .NET Framework 4.8. Il utilis
 - **Moteurs** installe une archive ZIP locale de confiance dans un dossier distinct. Sélectionne la ligne du moteur, importe le ZIP, puis confirme l’activation. Les flèches changent la version et **Version initiale** revient au dossier de base. Les données et caches propres à un dossier de version ne sont pas migrés. Pour Vodka, les bibliothèques locales manquantes ne sont reprises que si leur empreinte correspond au manifeste fourni. En l’absence de dossier de shaders, SixLauncher réutilise les shaders locaux du même moteur.
 - **Sauvegardes** enregistre les réglages et les touches en JSON. Restaure une copie, puis applique-la avec **Ctrl+S**. La progression du jeu est indépendante. Pour LARP AMD, les archives ZIP concernent les fichiers du moteur déjà appliqués.
 
-Les fichiers locaux sont dans `sprint/` à côté du lanceur. On y trouve `sixlauncher.json`, `backups/`, `versions/` et `logs/`. Conserve ce dossier lors des mises à jour.
+Les fichiers locaux sont dans `sprint/` à la racine du projet. On y trouve `sixlauncher.json`, `backups/`, `versions/` et `logs/`. Conserve ce dossier lors des mises à jour.
 
 ### Compilation et tests
 
@@ -65,7 +67,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Sprint.ps1 -LocalPackages
 ```
 
-Sans `-LocalPackages`, les tests utilisent uniquement des paquets de démonstration temporaires. Avec ce paramètre, ils vérifient aussi les paquets présents en lecture seule et extraient les archives disponibles dans un dossier temporaire. Seul un programme factice reçoit la commande de lancement.
+Sans `-LocalPackages`, les tests utilisent uniquement des paquets de démonstration temporaires. Avec ce paramètre, ils vérifient aussi les paquets présents en lecture seule et extraient les archives disponibles dans un dossier temporaire. Seul un programme factice reçoit la commande de lancement. Le script compile dans `dist/six-launcher.exe` et les tests visent ce fichier par défaut.
 
 ### Recréer le ZIP historique Windows
 
@@ -73,4 +75,4 @@ Sans `-LocalPackages`, les tests utilisent uniquement des paquets de démonstrat
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\package-windows.ps1 -Version v2.0.0
 ```
 
-Le script compile et teste le lanceur, puis crée son ZIP et son fichier SHA-256 dans `dist/`. Le ZIP contient l’exécutable, le fichier de configuration initial et ce guide. Les sources ne nécessitent aucun paquet moteur ni fichier du jeu pour être compilées.
+Le script compile `dist/six-launcher.exe`, exécute les tests, puis crée son ZIP et son fichier SHA-256 dans `dist/`. Le ZIP contient l’exécutable, le fichier de configuration `six-launcher.ini` et ce guide. Les sources ne nécessitent aucun paquet moteur ni fichier du jeu pour être compilées.

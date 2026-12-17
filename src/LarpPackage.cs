@@ -18,6 +18,7 @@ namespace SixLauncher
     internal sealed partial class LarpPackage
     {
         private const string GameExecutable = "game_scarlett_master.exe";
+        private const string LauncherSettings = "six-launcher.ini";
         private const string SettingsPath = @"data\7952987A\settings.ini";
         private static readonly string[] RequiredFiles =
         {
@@ -74,12 +75,36 @@ namespace SixLauncher
 
         public static string FindRoot(string launcherDirectory)
         {
-            var file = ConfigFile.Read(Path.Combine(launcherDirectory, "six-launcher.txt"));
+            var directoryInfo = new DirectoryInfo(Path.GetFullPath(launcherDirectory));
+            string directory = directoryInfo.FullName;
+            string settingsPath = Path.Combine(directory, LauncherSettings);
+            string rootDirectory = directory;
+            if (!File.Exists(settingsPath))
+            {
+                string nested = Path.Combine(directory, "dist", LauncherSettings);
+                if (File.Exists(nested)) settingsPath = nested;
+            }
+            if (File.Exists(settingsPath) &&
+                String.Equals(directoryInfo.Name, "dist", StringComparison.OrdinalIgnoreCase))
+            {
+                DirectoryInfo parentInfo = directoryInfo.Parent;
+                string parent = parentInfo == null ? null : parentInfo.FullName;
+                if (parent != null && IsProjectRoot(parent)) rootDirectory = parent;
+            }
+            var file = ConfigFile.Read(settingsPath);
             string folder = file.FirstLine();
             if (folder.Length == 0) folder = "larp-amd";
             if (folder == "." || folder == ".." || folder.IndexOfAny(EngineCatalog.InvalidPortableNameChars) >= 0)
-                throw new InvalidDataException("Indique le nom d’un sous-dossier de apps dans six-launcher.txt.");
-            return Path.GetFullPath(Path.Combine(launcherDirectory, "apps", folder));
+                throw new InvalidDataException("Indique le nom d’un sous-dossier de apps dans six-launcher.ini.");
+            return Path.GetFullPath(Path.Combine(rootDirectory, "apps", folder));
+        }
+
+        private static bool IsProjectRoot(string directory)
+        {
+            string git = Path.Combine(directory, ".git");
+            return Directory.Exists(git) || File.Exists(git)
+                || File.Exists(Path.Combine(directory, "build.ps1"))
+                || File.Exists(Path.Combine(directory, "desktop", "SixLauncher.csproj"));
         }
         public string Version()
         {

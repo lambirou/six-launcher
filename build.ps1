@@ -2,8 +2,12 @@ param([string]$OutputPath)
 $source = Join-Path $PSScriptRoot 'src'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $wpf = Join-Path $framework 'WPF'
-$target = Join-Path $PSScriptRoot 'six-launcher.exe'
+$target = Join-Path $PSScriptRoot 'dist\six-launcher.exe'
 if ($OutputPath) { $target = $OutputPath }
+$outputDirectory = Split-Path -Parent $target
+if ($outputDirectory -and !(Test-Path -LiteralPath $outputDirectory -PathType Container)) {
+    $null = New-Item -ItemType Directory -Path $outputDirectory -Force
+}
 $compiler = Join-Path $framework 'csc.exe'
 $references = @(
     (Join-Path $framework 'System.Web.Extensions.dll')

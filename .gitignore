@@ -2,10 +2,8 @@
 .DS_Store
 # SixLauncher - profils, journaux, sauvegardes et versions locales
 /sprint/
-/six-launcher.exe
-/dist/
+/dist/*
+!/dist/six-launcher.ini
 /.build-cache/
-/desktop/bin/
 /desktop/obj/
-/publish/
 /desktop/__pycache__/

@@ -1,4 +1,4 @@
-﻿param([string]$Exe = (Join-Path $PSScriptRoot '..\six-launcher.exe'),[switch]$LocalPackages)
+﻿param([string]$Exe = (Join-Path $PSScriptRoot '..\dist\six-launcher.exe'),[switch]$LocalPackages)
 $ErrorActionPreference='Stop'
 if($PSVersionTable.PSEdition -eq 'Core'){
     & powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Exe $Exe $(if($LocalPackages){'-LocalPackages'})
@@ -30,6 +30,19 @@ function New-TestWindow($card){
     $p=New-SprintObject LarpPackage @("$apps\larp-amd")
     New-SprintObject Launcher @($p,$card)
 }
+function Find-SprintRoot($_directory){
+    $type=$a.GetType('SixLauncher.LarpPackage')
+    $method=$type.GetMethod('FindRoot')
+    return $method.Invoke($null,[object[]]@([string]$_directory))
+}
+$launcherConfig=Join-Path $launcher 'dist\six-launcher.ini'
+Write-Fixture "$launcher\build.ps1" ''
+Write-Fixture $launcherConfig 'larp-amd'
+Assert-Sprint ((Find-SprintRoot "$launcher\dist") -eq "$apps\larp-amd") 'Configuration dist non reconnue'
+$shipped=Join-Path $base 'shipped'
+$null=New-Item -ItemType Directory -Path "$shipped\apps" -Force
+Write-Fixture "$shipped\six-launcher.ini" 'larp-amd'
+Assert-Sprint ((Find-SprintRoot $shipped) -eq "$shipped\apps\larp-amd") 'Configuration du paquet non reconnue'
 function Navigate([int]$n){Invoke-SprintMethod $ui Go @($n)}
 function Test-Pages {
     foreach($i in 0..7){

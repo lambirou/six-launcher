@@ -151,6 +151,13 @@ internal sealed partial class Launcher
         if (OperatingSystem.IsWindows() &&
             (Directory.Exists(Path.Combine(executable, "sprint")) || Directory.Exists(Path.Combine(executable, "apps"))))
             return executable;
+        for (var directory = new DirectoryInfo(executable); directory != null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "dist", "six-launcher.ini")) &&
+                (File.Exists(Path.Combine(directory.FullName, "build.ps1")) ||
+                 File.Exists(Path.Combine(directory.FullName, "desktop", "SixLauncher.csproj"))))
+                return directory.FullName;
+        }
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
             Environment.SpecialFolderOption.Create), "SixLauncher");
     }
