@@ -60,8 +60,8 @@ namespace SixLauncher
             if (package.IsVodka)
             {
                 var vodkaGraphics = LarpPackage.VodkaGraphics.Where(item => item.Key != "resolution")
-                    .Concat(new[] { LarpPackage.VodkaResolution(package.IsRdnaVariant) })
-                    .Concat(LarpPackage.VodkaNativeGraphics).Concat(LarpPackage.VodkaUltrawide).ToArray();
+                    .Concat(new[] { package.VodkaResolution() })
+                    .Concat(package.NativeGraphicsForVersion()).Concat(LarpPackage.VodkaUltrawide).ToArray();
                 result.Add(new SettingSection("section.graphics", LarpPackage.VodkaGame.Concat(vodkaGraphics).Concat(LarpPackage.VodkaLauncher).ToArray()));
                 result.Add(new SettingSection("section.controls", LarpPackage.VodkaControls.Concat(LarpPackage.VodkaBindings).ToArray()));
                 result.Add(new SettingSection("section.fixes", package.VodkaFixes));

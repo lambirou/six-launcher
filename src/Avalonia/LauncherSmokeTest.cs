@@ -78,6 +78,20 @@ internal sealed partial class Launcher
             foreach (var path in new[] { "D3D12/D3D12Core.dll", "fsr/amd_fidelityfx_loader_dx12.dll",
                 "fsr/amd_fidelityfx_upscaler_dx12.dll", "shader-replace/fixture.dxil" })
                 AddFile(bin, path);
+            if (engine >= 2)
+            {
+                Require(!initial.SupportsVodka08, "Unknown versions must keep legacy settings.");
+                File.WriteAllText(Path.Combine(initial.Root, "CHANGELOG.md"), engine == 2 ? "## 0.8.1" : "## 1.4.1");
+                var filter = initial.NativeGraphicsForVersion().Single(option => option.Key == "upscaler_sharpener");
+                Require(filter.Choices.Any(choice => choice.Key == "nis") == (engine == 2), "NIS must be limited to classic Vodka 0.8+.");
+                if (engine == 2)
+                {
+                    initial.Save(fixture, new Dictionary<string, string> { ["resolution"] = "5120x2160", ["upscaler_sharpener"] = "nis" });
+                    var values = initial.Read().Values;
+                    Require(values["resolution"] == "5120x2160" && values["upscaler_sharpener"] == "nis",
+                        "Vodka must reload the native ultrawide resolution and NIS filter.");
+                }
+            }
             Choose(engine);
             Require(checks.All(c => c.Ok), "Diagnostic incorrect pour " + EngineCatalog.Names[engine]);
             for (int pageIndex = 0; pageIndex < PageCount; pageIndex++)

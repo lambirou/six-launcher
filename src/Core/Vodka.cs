@@ -285,15 +285,29 @@ namespace SixLauncher
         {
             get
             {
-                return VodkaGame.Concat(VodkaGraphics).Concat(VodkaNativeGraphics).Concat(VodkaUltrawide)
+                return VodkaGame.Concat(VodkaGraphics).Concat(NativeGraphicsForVersion()).Concat(VodkaUltrawide)
                     .Concat(VodkaLauncher).Concat(VodkaControls).Concat(VodkaBindings).Concat(VodkaAdvanced).Concat(VodkaFixes);
             }
         }
 
-        public static Setting VodkaResolution(bool rdna)
+        internal bool SupportsVodka08 => IsVodka && !IsRdna &&
+            System.Version.TryParse(EngineCatalog.VersionOf(this), out var version) && version >= new System.Version(0, 8);
+
+        internal IEnumerable<Setting> NativeGraphicsForVersion()
+        {
+            if (!SupportsVodka08) return VodkaNativeGraphics;
+            return VodkaNativeGraphics.Select(option => option.Key == "upscaler_sharpener"
+                ? NativeChoice(option.Key, "Filtre de netteté", "RCAS et NIS fonctionnent avec DLSS ou FSR. CAS nécessite DLSS.",
+                    VodkaSettingsFile, "default", false, "default", "rcas", "cas", "nis")
+                : option);
+        }
+
+        public Setting VodkaResolution()
         {
             var values = new List<string> { "default", "1280x720", "1664x936", "1680x1050", "1920x1080", "1920x1200", "2560x1440", "2560x1600", "3440x1440", "3840x2160", "3840x2400" };
-            if (rdna) values.AddRange(new[] { "5120x1440", "3840x1600", "2560x1080" });
+            bool modern = SupportsVodka08;
+            if (IsRdna || modern) values.AddRange(new[] { "5120x1440", "3840x1600", "2560x1080" });
+            if (modern) values.Add("5120x2160");
             var pairs = new string[values.Count * 2];
             for (int i = 0; i < values.Count; i++)
             {
@@ -304,13 +318,6 @@ namespace SixLauncher
             return Setting.Native("resolution", "Résolution", baseSetting.Help,
                 Enumerable.Range(0, values.Count).Select(i => new KeyValuePair<string, string>(values[i], pairs[i * 2 + 1])),
                 "default", false, false, VodkaSettingsFile, null, "resolution", true, false);
-        }
-
-        private static Setting FindVodkaSetting(string key)
-        {
-            return VodkaGame.Concat(VodkaGraphics).Concat(VodkaNativeGraphics).Concat(VodkaUltrawide)
-                .Concat(VodkaLauncher).Concat(VodkaControls).Concat(VodkaBindings).Concat(VodkaAdvanced).Concat(VodkaTrouble).Concat(RdnaTrouble)
-                .FirstOrDefault(item => String.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase));
         }
 
         private static readonly Dictionary<string, KeyValuePair<string, string>> VodkaLegacyNative =
@@ -386,9 +393,11 @@ namespace SixLauncher
             var legacy = new Dictionary<string, string>();
             var grouped = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
             nativeBindingChanges = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var settings = VodkaSettings.ToLookup(option => option.Key, StringComparer.OrdinalIgnoreCase);
             foreach (var change in changes)
             {
-                Setting option = FindVodkaSetting(change.Key);
+                Setting option = change.Key.Equals("resolution", StringComparison.OrdinalIgnoreCase)
+                    ? VodkaResolution() : settings[change.Key].FirstOrDefault();
                 string file, nativeKey;
                 if (option == null || !VodkaNativeBinding(option, out file, out nativeKey))
                 {
@@ -443,7 +452,8 @@ namespace SixLauncher
                     string raw = ConfigFile.Read(VodkaNativePath(nativeFile)).RawValue(nativeKey);
                     if (raw != null) value = VodkaValueFromNative(option, nativeFile, raw);
                 }
-                if (option.Choices.Length > 0 && !option.Choices.Any(c => String.Equals(c.Key, value, StringComparison.OrdinalIgnoreCase)))
+                var choices = option.Key == "resolution" ? VodkaResolution().Choices : option.Choices;
+                if (choices.Length > 0 && !choices.Any(c => String.Equals(c.Key, value, StringComparison.OrdinalIgnoreCase)))
                     value = fallback;
                 result.Values[option.Key] = value;
             }
