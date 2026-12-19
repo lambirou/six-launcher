@@ -29,8 +29,8 @@ namespace SixLauncher
 
         public SaveCompatibilityMatrix()
         {
-            foreach (int engine in new[] { 0, 1, 2, 3 })
-                foreach (int target in new[] { 0, 1, 2, 3 })
+            foreach (int engine in new[] { 0, 1, 2, 3, 4 })
+                foreach (int target in new[] { 0, 1, 2, 3, 4 })
                     if (engine != target) Unverified.Add(Tuple.Create(engine, target));
         }
 
@@ -51,7 +51,7 @@ namespace SixLauncher
 
         public SaveRouteStatus Check(int sourceEngine, string sourceBuild, int targetEngine, string targetBuild, int formatVersion)
         {
-            if (formatVersion != 2 || sourceEngine < 0 || sourceEngine > 3 || targetEngine < 0 || targetEngine > 3)
+            if (formatVersion != 2 || sourceEngine < 0 || sourceEngine >= EngineCatalog.Names.Length || targetEngine < 0 || targetEngine >= EngineCatalog.Names.Length)
                 return SaveRouteStatus.Incompatible;
             string source = NormalizeBuild(sourceBuild);
             string target = NormalizeBuild(targetBuild);

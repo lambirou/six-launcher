@@ -35,14 +35,14 @@ namespace SixLauncher
                 return;
             }
             if((k=="upscaler_mode"||k=="upscaler_sharpening")&&Get("upscaler")=="off")return;
-            if(k=="upscaler_mode"&&Engine>=2&&Get("upscaler")=="default")return;
+            if(k=="upscaler_mode"&&EngineCatalog.IsVodka(Engine)&&Get("upscaler")=="default")return;
             if(k=="hdr_paper_white"&&Get("hdr")!="on"&&Get("hdr")!="1")return;
             if(k=="bindings_only"&&Get("mouse")!="on")return;
-            if(Engine==0&&k=="fg_proxy"&&!Get("fg").StartsWith("fsr"))return;
+            if(EngineCatalog.IsLarpAmdOrScl(Engine)&&k=="fg_proxy"&&!Get("fg").StartsWith("fsr"))return;
             var choices=s.Choices.Where(x=>card.Offers(k,x.Key)).ToList();
             Cycle(s.Label,s.LabelFor(Get(k)),help,choices.FindIndex(x=>x.Key==Get(k)),choices.Count,d=>{
                 profile.Values[k]=s.Step(Get(k),d,card);
-                if(Engine==0)
+                if(EngineCatalog.IsLarpAmdOrScl(Engine))
                 {
                     var note=MenuSettings.ResolveGraphics(profile.Values,k,card);
                     if(note.Length!=0)Note(note);
@@ -152,7 +152,7 @@ namespace SixLauncher
             var saves=scan.Games.Where(item=>item.Kind==SaveContainerKind.Game)
                 .OrderByDescending(item=>item.GameDateUtc??item.FileDateUtc??DateTime.MinValue).ToList();
             var archives=manager.ListArchives();
-            if(saveTarget<0||saveTarget>3)saveTarget=Engine;
+            if(saveTarget<0||saveTarget>=EngineCatalog.Names.Length)saveTarget=Engine;
             currentSave=saves.FirstOrDefault(item=>item.ContainerPath==selectedSavePath)??scan.Latest;
             currentArchive=archives.FirstOrDefault(item=>item.FilePath==selectedArchivePath)??archives.FirstOrDefault();
             if(currentArchive!=null)selectedArchivePath=currentArchive.FilePath;
@@ -202,8 +202,8 @@ namespace SixLauncher
             }
             else Row(Localization.T("save.archiveSource"),Localization.T("save.noArchive"),Localization.T("save.noArchiveHelp"));
 
-            Cycle(Localization.T("save.target"),EngineCatalog.Names[saveTarget],Localization.T("save.targetHelp"),saveTarget,4,
-                direction=>saveTarget=(saveTarget+direction+4)%4);
+            Cycle(Localization.T("save.target"),EngineCatalog.Names[saveTarget],Localization.T("save.targetHelp"),saveTarget,EngineCatalog.Names.Length,
+                direction=>saveTarget=(saveTarget+direction+EngineCatalog.Names.Length)%EngineCatalog.Names.Length);
             var targetPackage=catalog.Get(saveTarget,catalog.Active(saveTarget));
             var targetScan=SaveRepository.Scan(saveTarget,targetPackage);
             var targetAccounts=targetScan.Containers.Select(item=>item.Account).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -366,7 +366,7 @@ namespace SixLauncher
 
         private void EngineRow()
         {
-            Cycle(Localization.T("engine.label"),EngineCatalog.Names[Engine],Localization.T("engine.help"),Engine,4,d=>Choose((Engine+d+4)%4));
+            Cycle(Localization.T("engine.label"),EngineCatalog.Names[Engine],Localization.T("engine.help"),Engine,EngineCatalog.Names.Length,d=>Choose((Engine+d+EngineCatalog.Names.Length)%EngineCatalog.Names.Length));
         }
         private void ProfileRow()
         {
@@ -443,7 +443,7 @@ namespace SixLauncher
                     Tool(Localization.T("action.createRecommended"),()=>{AddProfile(recommendation);Go(ProfilesPage);},PlusIcon);
                     break;
                 case EnginesPage:
-                    for(int i=0;i<4;i++)
+                    for(int i=0;i<EngineCatalog.Names.Length;i++)
                     {
                         int j=i;var ids=catalog.Installed(i);
                         string id=catalog.Active(i);var p=catalog.Get(i,id);

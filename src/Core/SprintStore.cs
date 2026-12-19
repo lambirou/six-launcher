@@ -57,7 +57,7 @@ namespace SixLauncher
             {
                 previous = File.ReadAllBytes(statePath);
                 State = Deserialize<SprintState>(Encoding.UTF8.GetString(previous));
-                if (State == null || State.Engine < 0 || State.Engine > 3 || State.Profiles == null || State.Active == null ||
+                if (State == null || State.Engine < 0 || State.Engine >= EngineCatalog.Names.Length || State.Profiles == null || State.Active == null ||
                     State.History == null || State.Builds == null)
                     throw new InvalidDataException(Localization.Format("error.configUnreadable", statePath));
             }
@@ -89,7 +89,7 @@ namespace SixLauncher
         {
             if (new FileInfo(file).Length > 262144) throw new InvalidDataException(Localization.T("error.profileTooLarge"));
             var item = Deserialize<PlayerProfile>(File.ReadAllText(file));
-            if (item == null || item.Engine < 0 || item.Engine > 3 || String.IsNullOrWhiteSpace(item.Name) ||
+            if (item == null || item.Engine < 0 || item.Engine >= EngineCatalog.Names.Length || String.IsNullOrWhiteSpace(item.Name) ||
                 item.Values == null || item.Keys == null || String.IsNullOrWhiteSpace(item.Hardware) ||
                 item.Values.Any(p=>p.Value == null || p.Value.IndexOfAny(new[]{'\r','\n','\0'}) >= 0))
                 throw new InvalidDataException(Localization.T("error.invalidProfileBackup"));

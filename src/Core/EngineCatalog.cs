@@ -17,10 +17,15 @@ namespace SixLauncher
 
     internal sealed class EngineCatalog
     {
-        public static readonly string[] Names = { "LARP AMD", "LarpCity", "Vodka", "Vodka RDNA" };
+        public static readonly string[] Names = { "LARP AMD", "LarpCity", "Vodka", "Vodka RDNA", "SCL" };
         internal static readonly char[] InvalidPortableNameChars =
             Path.GetInvalidFileNameChars().Concat("<>:\"/\\|?*").Distinct().ToArray();
-        private readonly string[] folders = { "larp-amd", "larpcity-amd", "vodka", "vodka-rdna" };
+        private readonly string[] folders = { "larp-amd", "larpcity-amd", "vodka", "vodka-rdna", "scl" };
+        public static bool IsLarpAmd(int engine) { return engine == 0; }
+        public static bool IsLarpCity(int engine) { return engine == 1; }
+        public static bool IsVodka(int engine) { return engine == 2 || engine == 3; }
+        public static bool IsScl(int engine) { return engine == 4; }
+        public static bool IsLarpAmdOrScl(int engine) { return engine == 0 || engine == 4; }
         private readonly string apps, versions;
         private readonly SprintState state;
 
@@ -41,9 +46,9 @@ namespace SixLauncher
         private string Base(int i) { return Path.Combine(versions,folders[i]); }
         public LarpPackage Get(int i,string id)
         {
-            if (String.IsNullOrEmpty(id)) return new LarpPackage(Path.Combine(apps,folders[i]),i>=2);
+            if (String.IsNullOrEmpty(id)) return new LarpPackage(Path.Combine(apps,folders[i]),IsVodka(i));
             if (!Regex.IsMatch(id,@"^[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$")) throw new InvalidDataException(Localization.T("error.invalidVersionId"));
-            return new LarpPackage(Path.Combine(Base(i),id,folders[i]),i>=2);
+            return new LarpPackage(Path.Combine(Base(i),id,folders[i]),IsVodka(i));
         }
 
         public List<string> Installed(int i)
@@ -78,15 +83,15 @@ namespace SixLauncher
             var list=new List<Check>();
             bool gameOk=LarpPackage.HasGame(game) && Present(Path.Combine(game,"game_scarlett_master.exe"));
             list.Add(new Check(Localization.T("check.gameFolder.title"),gameOk,gameOk ? game : Localization.T("check.gameFolder.missing")));
-            var exe=Path.Combine(p.Root,i>=2?"vodka.exe":Path.Combine("bin","larp.exe"));
-            bool family=i>=2 ? File.Exists(Path.Combine(p.Root,Path.Combine("scripts","shader-pack.sha256")))==(i==3) : p.IsLarpCity==(i==1);
+            var exe=Path.Combine(p.Root,IsVodka(i)?"vodka.exe":Path.Combine("bin",IsScl(i)?"scl.exe":"larp.exe"));
+            bool family=IsVodka(i) ? File.Exists(Path.Combine(p.Root,Path.Combine("scripts","shader-pack.sha256")))==(i==3) : p.IsLarpCity==(i==1);
             list.Add(new Check(Localization.T("check.executable.title"),Present(exe)&&family,family?exe:Localization.T("check.executable.mismatch")));
-            string bin=i>=2?p.Root:Path.Combine(p.Root,"bin");
+            string bin=IsVodka(i)?p.Root:Path.Combine(p.Root,"bin");
             var needs=new List<string>{Path.Combine("D3D12","D3D12Core.dll")};
             if (fsr || i==3) needs.AddRange(new[]{Path.Combine("fsr","amd_fidelityfx_loader_dx12.dll"),Path.Combine("fsr","amd_fidelityfx_upscaler_dx12.dll")});
             var missing=needs.Where(n=>!Present(Path.Combine(bin,n))).ToList();
             missing.AddRange(p.MissingFiles().Where(n=>!n.Contains("shader-replace") && !n.EndsWith(".exe")));
-            if(i<2)
+            if(!IsVodka(i))
             {
                 foreach(var file in new[]{"series-s.cmd","series-x.cmd"})
                 {
@@ -129,9 +134,10 @@ namespace SixLauncher
             string root=p.Root+Path.DirectorySeparatorChar;
             using(var zip=ZipFile.OpenRead(archive))
             {
-                string marker=i>=2?"vodka.exe":"bin/larp.exe";
-                var matches=zip.Entries.Select(e=>e.FullName.Replace('\\','/')).Where(n=>n==marker||n.EndsWith("/"+marker,StringComparison.OrdinalIgnoreCase)).ToArray();
+                string[] markers=IsVodka(i)?new[]{"vodka.exe"}:IsScl(i)?new[]{"bin/scl.exe"}:new[]{"bin/larp.exe"};
+                var matches=zip.Entries.Select(e=>e.FullName.Replace('\\','/')).Where(n=>markers.Any(m=>n==m||n.EndsWith("/"+m,StringComparison.OrdinalIgnoreCase))).ToArray();
                 if(matches.Length!=1||zip.Entries.Count>20000) throw new InvalidDataException(Localization.T("error.archiveIncompatible"));
+                string marker=markers.First(m=>matches[0]==m||matches[0].EndsWith("/"+m,StringComparison.OrdinalIgnoreCase));
                 string prefix=matches[0].Substring(0,matches[0].Length-marker.Length);
                 long total=0;
                 if(Directory.Exists(p.Root)) throw new IOException(Localization.T("error.versionFolderExists"));
@@ -163,7 +169,7 @@ namespace SixLauncher
                 }
             }
             p=Get(i,id);
-            if(i>=2) SupplyRuntimes(Get(i,""),p);
+            if(IsVodka(i)) SupplyRuntimes(Get(i,""),p);
             var errors=Inspect(i,p,null,false).Skip(1).Where(c=>!c.Ok).Select(c=>c.Info).ToList();
             if(errors.Count>0) throw new InvalidDataException(Localization.Format("error.versionNotActivated",String.Join("\n",errors),p.Root));
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(p.Root),"installed.txt"),Path.GetFileName(archive));

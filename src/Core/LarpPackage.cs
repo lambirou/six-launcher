@@ -22,7 +22,7 @@ namespace SixLauncher
         private const string SettingsPath = @"data\7952987A\settings.ini";
         private static readonly string[] RequiredFiles =
         {
-            "series-s.cmd", "series-x.cmd", @"bin\larp.exe"
+            "series-s.cmd", "series-x.cmd"
         };
 
         private static readonly Dictionary<string, string> PictureDefaults = new Dictionary<string, string>
@@ -134,6 +134,8 @@ namespace SixLauncher
         {
             if (IsVodka) return VodkaMissing();
             var missing = RequiredFiles.Where(file => !File.Exists(At(file))).ToList();
+            if (IsLarpCity ? !File.Exists(At(@"bin\larp.exe")) : !File.Exists(At(@"bin\scl.exe")) && !File.Exists(At(@"bin\larp.exe")))
+                missing.Add(IsLarpCity ? @"bin\larp.exe" : @"bin\scl.exe");
             if (!File.Exists(At(@"bin\launch.ps1")) && !File.Exists(At(@"bin\launch2.ps1")))
                 missing.Add(@"bin\launch.ps1 / bin\launch2.ps1");
             if (!HasOriginalScript) missing.Add(OriginalScript);
@@ -150,7 +152,7 @@ namespace SixLauncher
 
         public bool IsRunning()
         {
-            var processes = Process.GetProcessesByName("larp").Concat(Process.GetProcessesByName("vodka")).ToArray();
+            var processes = Process.GetProcessesByName("larp").Concat(Process.GetProcessesByName("vodka")).Concat(Process.GetProcessesByName("scl")).ToArray();
             foreach (var process in processes) process.Dispose();
             return processes.Length > 0;
         }

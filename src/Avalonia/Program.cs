@@ -66,7 +66,7 @@ internal sealed class DesktopApp : Application
                 launcher.View.Show();
                 launcher.VerifyDesktop();
                 launcher.View.Close();
-                Console.WriteLine("OK – 4 moteurs et 8 écrans, à 1440, 1320, 1180, 390 et 340 pixels.");
+                Console.WriteLine("OK – 5 moteurs et 8 écrans, à 1440, 1320, 1180, 390 et 340 pixels.");
             }
             catch (Exception error)
             {
