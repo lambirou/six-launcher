@@ -193,14 +193,14 @@ namespace SixLauncher
             try
             {
                 SaveFingerprintSnapshot snapshot = Deserialize<SaveFingerprintSnapshot>(File.ReadAllText(PendingAutoArchivePath, Encoding.UTF8));
-                if (snapshot == null || snapshot.Containers == null || snapshot.Engine < 0 || snapshot.Engine > 3)
+                if (snapshot == null || snapshot.Containers == null || snapshot.Engine < 0 || snapshot.Engine >= EngineCatalog.Names.Length)
                 {
                     ClearPendingAutoArchive();
                     return new AutoArchiveResult { Success = false, MessageKey = "save.error.recoveryFailed", Detail = "Invalid auto-archive snapshot" };
                 }
                 LarpPackage scanPackage = package != null && String.Equals(Path.GetFullPath(package.Root), Path.GetFullPath(snapshot.PackageRoot), StringComparison.OrdinalIgnoreCase)
                     ? package : (!String.IsNullOrWhiteSpace(snapshot.PackageRoot) && Directory.Exists(snapshot.PackageRoot)
-                        ? new LarpPackage(snapshot.PackageRoot, snapshot.Engine >= 2) : null);
+                        ? new LarpPackage(snapshot.PackageRoot, EngineCatalog.IsVodka(snapshot.Engine)) : null);
                 if (scanPackage == null)
                     return new AutoArchiveResult { MessageKey = "save.error.accessDenied" };
                 return ArchiveAfterExit(snapshot, snapshot.Engine, scanPackage);

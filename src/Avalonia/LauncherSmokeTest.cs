@@ -64,21 +64,23 @@ internal sealed partial class Launcher
         for (int engine = 0; engine < EngineCatalog.Names.Length; engine++)
         {
             var initial = catalog.Get(engine, "");
-            AddFile(initial.Root, engine < 2 ? "bin/larp.exe" : "vodka.exe");
-            if (engine < 2)
+            bool vodka = EngineCatalog.IsVodka(engine);
+            bool scl = EngineCatalog.IsScl(engine);
+            AddFile(initial.Root, vodka ? "vodka.exe" : scl ? "bin/scl.exe" : "bin/larp.exe");
+            if (!vodka)
             {
                 foreach (var path in new[] { "series-s.cmd", "series-x.cmd", "launcher.cmd", "configure.cmd", "bin/launch.ps1" })
                     AddFile(initial.Root, path);
                 File.WriteAllText(Path.Combine(initial.Root, "BUILD.txt"),
-                    engine == 0 ? "larp amd-4.7.3" : "LarpCity v1.3.1-amd-rc.4");
+                    scl ? "scl amd-4.7.3-6-ga36cb97" : engine == 0 ? "larp amd-4.7.3" : "LarpCity v1.3.1-amd-rc.4");
             }
             if (engine == 3)
                 AddFile(initial.Root, "scripts/shader-pack.sha256");
-            var bin = engine < 2 ? Path.Combine(initial.Root, "bin") : initial.Root;
+            var bin = vodka ? initial.Root : Path.Combine(initial.Root, "bin");
             foreach (var path in new[] { "D3D12/D3D12Core.dll", "fsr/amd_fidelityfx_loader_dx12.dll",
                 "fsr/amd_fidelityfx_upscaler_dx12.dll", "shader-replace/fixture.dxil" })
                 AddFile(bin, path);
-            if (engine >= 2)
+            if (vodka)
             {
                 Require(!initial.SupportsVodka08, "Unknown versions must keep legacy settings.");
                 File.WriteAllText(Path.Combine(initial.Root, "CHANGELOG.md"), engine == 2 ? "## 0.8.1" : "## 1.4.1");
@@ -171,6 +173,7 @@ internal sealed partial class Launcher
         SetLanguage("ar");
         Render();
 
+        Choose(3);
         var zip = Path.Combine(Path.GetDirectoryName(store.Root), "vodka.zip");
         ZipFile.CreateFromDirectory(package.Root, zip);
         string id = catalog.Install(3, zip);

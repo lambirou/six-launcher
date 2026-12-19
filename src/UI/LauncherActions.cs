@@ -139,7 +139,7 @@ namespace SixLauncher
         private void Inspect()
         {
             bool useFsr=Get("upscaler")=="fsr" || Get("fg").StartsWith("fsr") ||
-                (Engine==0 && Get("upscaler")=="auto" && card.Upscaler=="fsr");
+                (EngineCatalog.IsLarpAmdOrScl(Engine) && Get("upscaler")=="auto" && card.Upscaler=="fsr");
             checks=EngineCatalog.Inspect(Engine,package,State.Game,useFsr);
             if(Get("fg").StartsWith("fsr") &&
                 !File.Exists(Path.Combine(package.Root,"bin","fsr","amd_fidelityfx_framegeneration_dx12.dll")))

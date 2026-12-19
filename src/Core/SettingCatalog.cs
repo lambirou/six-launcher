@@ -165,7 +165,7 @@ namespace SixLauncher
             if (engine == 3 && RdnaUnsupported.Contains(setting.Key)) return false;
             if (engine == 2 && setting.Key == "anti_lag") return false;
             if (engine == 2 && ClassicUnsupported.Contains(setting.Key)) return false;
-            if (engine != 0 || package == null || package.IsVodka) return true;
+            if (!EngineCatalog.IsLarpAmdOrScl(engine) || package == null || package.IsVodka) return true;
             return !((setting.Key == "prompts" || setting.Key == "bindings_only") && package.Version() == "4.5.1");
         }
 
@@ -183,9 +183,9 @@ namespace SixLauncher
         {
             foreach (Setting option in settings)
                 if (option.HasKnownDefault && IsAvailable(option, engine, package)) values[option.Key] = option.DefaultValue;
-            if (engine == 0 && package != null && !package.IsVodka && !package.IsLarpCity)
+            if (EngineCatalog.IsLarpAmdOrScl(engine) && package != null && !package.IsVodka && !package.IsLarpCity)
                 MenuSettings.ResetFixes(values, package.Version() == "4.5.1", package.UsesNewDefaults());
-            if (engine == 0)
+            if (EngineCatalog.IsLarpAmdOrScl(engine))
             {
                 values["perf_overlay"] = "off";
                 values["defer_lists"] = "on";
