@@ -7,22 +7,22 @@
 
 [Quick start](#quick-start) · [Screenshots](#screenshots) · [Troubleshooting](#troubleshooting) · [Build from source](#building-from-source) · [Contribute](#contributing)
 
-## Download SixLauncher 3.0.3
+## Download SixLauncher 3.0.4
 
 **Play on Windows.** On macOS and Linux, you can manage profiles, switch builds and check Windows engine packages for missing files.
 
 | Platform | Download | Size | Verify | Open |
 | :--- | :--- | ---: | :--- | :--- |
-| Windows x64 | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-win-x64.zip)** | 44.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-win-x64.zip.sha256) | `six-launcher.exe` |
-| macOS Apple Silicon | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-osx-arm64.zip)** | 43.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-osx-arm64.zip.sha256) | `SixLauncher.app` |
-| macOS Intel | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-osx-x64.zip)** | 45.1 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-osx-x64.zip.sha256) | `SixLauncher.app` |
-| Linux x64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-linux-x64.tar.gz)** | 42.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-linux-x64.tar.gz.sha256) | `SixLauncher` |
-| Linux ARM64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-linux-arm64.tar.gz)** | 40.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-linux-arm64.tar.gz.sha256) | `SixLauncher` |
+| Windows x64 | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-win-x64.zip)** | 44.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-win-x64.zip.sha256) | `six-launcher.exe` |
+| macOS Apple Silicon | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-osx-arm64.zip)** | 43.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-osx-arm64.zip.sha256) | `SixLauncher.app` |
+| macOS Intel | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-osx-x64.zip)** | 45.1 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-osx-x64.zip.sha256) | `SixLauncher.app` |
+| Linux x64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-linux-x64.tar.gz)** | 42.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-linux-x64.tar.gz.sha256) | `SixLauncher` |
+| Linux ARM64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-linux-arm64.tar.gz)** | 40.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.4/SixLauncher-v3.0.4-linux-arm64.tar.gz.sha256) | `SixLauncher` |
 
-[Release notes](https://github.com/lambirou/six-launcher/releases/tag/v3.0.3) · [All releases](https://github.com/lambirou/six-launcher/releases)
+[Release notes](https://github.com/lambirou/six-launcher/releases/tag/v3.0.4) · [All releases](https://github.com/lambirou/six-launcher/releases)
 
 > [!NOTE]
-> **Using SCL?** [Build SixLauncher from `main`](#building-from-source) to import an [SCL full package](https://github.com/lambirou/scl/releases). Version 3.0.3 supports LARP AMD, LarpCity AMD, Vodka and Vodka RDNA. SCL support was added after this release.
+> **Using SCL?** Version 3.0.4 supports SCL as a fifth engine alongside LARP AMD, LarpCity AMD, Vodka and Vodka RDNA. Download the complete ZIP from the [SCL v1.0.0-beta release](https://github.com/lambirou/scl/releases/tag/v1.0.0-beta), then in SixLauncher choose **Engines > SCL > Import a ZIP**.
 
 Linux requires an X11 or XWayland desktop session. The macOS preview is a development build that has not been notarized, so Gatekeeper may block it on first launch.
 
@@ -139,14 +139,14 @@ Base engines live in `apps/`. Profiles, imported builds, backups, save archives,
 Release builds produce one compressed, self-contained executable per platform. The portable archive also includes both licenses, the default selector and the empty `apps/` and `data/` folders. The Windows x64 script builds, smoke-tests and packages the launcher with the .NET 10 SDK and Python 3.12.
 
 ```powershell
-./package-windows.ps1 -Version v3.0.3
+./package-windows.ps1 -Version v3.0.4
 ```
 
 For a standalone build, run `./build.ps1` for Windows x64 by default or use `-DebugBuild` during development. To package another target, set the runtime and version in PowerShell and pass them to the packaging script.
 
 ```powershell
 $rid = 'linux-x64'
-$version = '3.0.3'
+$version = '3.0.4'
 ./build.ps1 -Runtime $rid -Version $version
 python package.py "dist/compact/$rid" $rid $version
 ```
