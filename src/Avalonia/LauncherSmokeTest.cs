@@ -12,6 +12,25 @@ internal sealed partial class Launcher
 {
     internal void VerifyDesktop()
     {
+        string packageFixture = Path.Combine(Path.GetTempPath(), "six-launcher-build-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(packageFixture);
+        try
+        {
+            var sclPackage = new LarpPackage(packageFixture);
+            foreach (string build in new[] { "SCL 1.0.0-beta, smoke fixture", "SCL 1.0.0-beta | smoke fixture" })
+            {
+                File.WriteAllText(Path.Combine(packageFixture, "BUILD.txt"), build);
+                Require(sclPackage.Version() == "1.0.0-beta" && sclPackage.UsesNewDefaults(),
+                    "Version SCL prerelease ou ses défauts sont incorrects");
+            }
+            File.WriteAllText(Path.Combine(packageFixture, "BUILD.txt"), "SCL amd-4.7.3-release");
+            Require(sclPackage.Version() == "4.7.3" && sclPackage.UsesNewDefaults(), "Version SCL historique incorrecte");
+            File.WriteAllText(Path.Combine(packageFixture, "BUILD.txt"), "larp.exe built ... tag amd-4.7.3, commit ...");
+            Require(sclPackage.Version() == "4.7.3" && sclPackage.UsesNewDefaults(), "Format AMD historique modifié");
+            File.WriteAllText(Path.Combine(packageFixture, "BUILD.txt"), "LarpCity v1.2.3-amd-rc.4");
+            Require(sclPackage.Version() == "v1.2.3-amd-rc.4" && !sclPackage.UsesNewDefaults(), "Format LarpCity modifié");
+        }
+        finally { Directory.Delete(packageFixture, true); }
         using (var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://SixLauncher/Assets/SixLauncher.ico")))
         using (var reader = new BinaryReader(icon))
         {
@@ -240,17 +259,24 @@ internal sealed partial class Launcher
         string account = "acct-smoke", title = "title-smoke";
         long recentTime = new DateTimeOffset(2026, 12, 16, 21, 27, 36, TimeSpan.Zero).ToUnixTimeSeconds();
         long olderTime = new DateTimeOffset(2026, 12, 16, 21, 25, 8, TimeSpan.Zero).ToUnixTimeSeconds();
-        WriteSyntheticSave(savesRoot, account, title, "SARC0000", "v6", 1, recentTime, "Smoke récente");
+        WriteSyntheticSave(savesRoot, account, title, "SARC0000~0123456789abcdef", "v6", 1, recentTime, "Smoke récente", "SARC0000");
         string older = WriteSyntheticSave(savesRoot, account, title, "SARC0015", "v2084", 1, olderTime, "Smoke ancienne");
         WriteSyntheticSave(savesRoot, account, title, "SettingsProfileSettings", "v7", 2, recentTime + 600, "Preferences");
         WriteSyntheticSave(savesRoot, account, title, "Player", "v1", 3, recentTime + 700, "Player");
+        WriteSyntheticSave(savesRoot, account, title, "Random~fedcba9876543210", "v1", 1, recentTime + 800, "Invalide", "Player");
         File.SetLastWriteTimeUtc(Path.Combine(older, "0"), new DateTime(2026, 12, 18, 9, 0, 0, DateTimeKind.Utc));
         LarpPackage sourcePackage = catalog.Get(0, "");
         LarpPackage targetPackage = catalog.Get(1, "");
         var scan = SaveRepository.Scan(0, sourcePackage, dataRoot);
-        Require(scan.Accessible && scan.RootExists && scan.Latest != null && scan.Latest.ContainerName == "SARC0000",
+        Require(scan.Accessible && scan.RootExists && scan.Latest != null && scan.Latest.ContainerName == "SARC0000~0123456789abcdef",
             "Détection de la partie la plus récente incorrecte (Avalonia)");
         Require(scan.Games.All(item => item.Kind == SaveContainerKind.Game), "Préférences comptées comme partie (Avalonia)");
+        Require(scan.Latest.IntegrityOk && scan.Latest.ContainerName == "SARC0000~0123456789abcdef",
+            "Manifeste logique refusé pour un conteneur suffixé (Avalonia)");
+        Require(scan.Containers.Any(item => item.ContainerName == "Random~fedcba9876543210" && !item.IntegrityOk) &&
+            scan.Games.Any(item => item.ContainerName == "Random~fedcba9876543210" && !item.IntegrityOk) &&
+            scan.LatestCandidates.All(item => item.ContainerName != "Random~fedcba9876543210"),
+            "Manifeste d’un conteneur aléatoire accepté (Avalonia)");
         var manager = new SaveManager(Path.Combine(root, "appdata"));
         SaveArchiveInfo archive = manager.CreateArchive(scan.Latest, "Smoke archive");
         Require(archive.IsValid && manager.ListArchives().Count == 1, "Archive invalide ou absente (Avalonia)");
@@ -380,7 +406,7 @@ internal sealed partial class Launcher
             "La réinitialisation doit préserver les valeurs sans défaut documenté");
     }
 
-    private static string WriteSyntheticSave(string savesRoot, string account, string title, string container, string version, int type, long timestamp, string name)
+    private static string WriteSyntheticSave(string savesRoot, string account, string title, string container, string version, int type, long timestamp, string name, string manifestContainer = null)
     {
         string directory = Path.Combine(savesRoot, account, title, container, version);
         Directory.CreateDirectory(directory);
@@ -401,7 +427,7 @@ internal sealed partial class Launcher
         using var manifest = new MemoryStream();
         using (var writer = new BinaryWriter(manifest, Encoding.UTF8, true))
         {
-            foreach (string value in new[] { container, container, "Save Game Data", "Save Game Header" })
+            foreach (string value in new[] { manifestContainer ?? container, manifestContainer ?? container, "Save Game Data", "Save Game Header" })
             {
                 byte[] bytes = Encoding.UTF8.GetBytes(value);
                 writer.Write((uint)bytes.Length);

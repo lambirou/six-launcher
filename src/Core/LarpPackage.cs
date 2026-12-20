@@ -121,13 +121,20 @@ namespace SixLauncher
             string build = ConfigFile.Read(At("BUILD.txt")).Text;
             if (build.StartsWith("LarpCity ", StringComparison.OrdinalIgnoreCase))
                 return Regex.Match(build, @"\bv\d+\.\d+\.\d+-amd-rc\.\d+\b").Value;
+            Match sclRelease = Regex.Match(build, @"\ASCL\s+(?<release>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)(?:\s|,|$)", RegexOptions.IgnoreCase);
+            if (sclRelease.Success) return sclRelease.Groups["release"].Value;
             return Regex.Match(build, @"\bamd-(?<release>\d+(?:\.\d+)+)").Groups["release"].Value;
         }
 
         public bool UsesNewDefaults()
         {
             System.Version version;
-            return System.Version.TryParse(Version(), out version) && version >= new System.Version(4, 6, 1);
+            string release = Version();
+            string build = ConfigFile.Read(At("BUILD.txt")).Text;
+            if (Regex.IsMatch(build, @"\ASCL\s+\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?(?:\s|,|$)", RegexOptions.IgnoreCase))
+                return true;
+            return
+                (System.Version.TryParse(release, out version) && version >= new System.Version(4, 6, 1));
         }
 
         public IList<string> MissingFiles()

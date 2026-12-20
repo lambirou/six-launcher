@@ -358,6 +358,9 @@ namespace SixLauncher
             {
                 byte[] bytes = File.ReadAllBytes(path);
                 int offset = 0;
+                string logicalName = containerName;
+                int suffix = logicalName.IndexOf('~');
+                if (suffix >= 0) logicalName = logicalName.Substring(0, suffix);
                 for (int index = 0; index < 4; index++)
                 {
                     if (offset + 4 > bytes.Length) return false;
@@ -365,7 +368,7 @@ namespace SixLauncher
                     if (length > 4096 || offset + length > bytes.Length) return false;
                     string value = Encoding.UTF8.GetString(bytes, offset, (int)length);
                     offset += (int)length;
-                    if (index < 2 && !String.Equals(value, containerName, StringComparison.OrdinalIgnoreCase)) return false;
+                    if (index < 2 && !String.Equals(value, logicalName, StringComparison.OrdinalIgnoreCase)) return false;
                 }
                 return offset == bytes.Length;
             }
