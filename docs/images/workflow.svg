@@ -1,0 +1,54 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-labelledby="title desc">
+  <title id="title">From an engine archive to launch</title>
+  <desc id="desc">Import a ZIP, choose a profile, check dependencies, then launch on Windows.</desc>
+  <defs>
+    <linearGradient id="surface" x2=".8" y2="1"><stop stop-color="#432556"/><stop offset="1" stop-color="#261838"/></linearGradient>
+    <g id="base">
+      <rect x="-56" y="-56" width="112" height="112" rx="30" fill="url(#surface)" stroke="#84519b" stroke-width="2"/>
+    </g>
+    <g id="arrow" fill="none" stroke-linecap="round">
+      <path d="M-60 0H60" stroke="#754281" stroke-width="3"/>
+
+      <path d="M50-9 60 0 50 9" stroke="#ffacd9" stroke-width="4" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .flow { animation: advance 2.8s linear infinite }
+      .dial { animation: adjust 5.6s ease-in-out infinite }
+      .halo { animation: pulse 2.8s ease-in-out infinite }
+    }
+    @keyframes advance { to {stroke-dashoffset:-120} }
+    @keyframes adjust { 0%,20%,80%,100% {transform:translateX(0)} 45%,55% {transform:translateX(-22px)} }
+    @keyframes pulse { 0%,100% {opacity:.25} 50% {opacity:.85} }
+    #still:target * { animation: none !important }
+  </style>
+  <rect width="1200" height="260" rx="22" fill="#1b112a"/>
+  <g transform="translate(0 91)">
+    <use href="#arrow" x="310"/><use href="#arrow" x="600"/><use href="#arrow" x="890"/>
+    <path d="M250 0h120M540 0h120M830 0h120" class="flow" stroke="#ffacd9" stroke-width="4" stroke-linecap="round" stroke-dasharray="20 100"/>
+    <use href="#base" x="165"/><use href="#base" x="455"/><use href="#base" x="745"/><use href="#base" x="1035"/>
+    <g fill="none" stroke="#f7e7ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M132 23v-43q0-6 6-6h18l9 10h25q6 0 6 6v33q0 5-5 5h-54q-5 0-5-5Z"/>
+      <path d="M165-5v22m-10-10 10 10 10-10" stroke="#ffa9d9"/>
+      <path d="M427-20h56M427 0h56M427 20h56"/>
+      <g fill="#341d43" stroke="#ffa9d9">
+        <circle cx="443" cy="-20" r="7"/><circle class="dial" cx="469" r="7"/><circle cx="450" cy="20" r="7"/>
+      </g>
+      <path d="M745-32q14 9 28 10v18q0 22-28 36-28-14-28-36v-18q14-1 28-10Z"/>
+      <path d="m731-1 10 10 18-20" stroke="#ffa9d9"/>
+      <circle class="halo" cx="1035" r="37" stroke="#ff9fd8" stroke-width="3"/>
+      <path d="M1025-18 1054 0 1025 18Z" stroke="#ffaddd" fill="#ffaddd"/>
+    </g>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" text-anchor="middle">
+    <g fill="#fff6ff" font-size="29" font-weight="700">
+      <text x="165" y="194">Import engine</text><text x="455" y="194">Select profile</text>
+      <text x="745" y="194">Run diagnostics</text><text x="1035" y="194">Play</text>
+    </g>
+    <g fill="#d6b5e6" font-size="22">
+      <text x="165" y="228">Local ZIP</text><text x="455" y="228">Graphics and input</text>
+      <text x="745" y="228">Files and shaders</text><text x="1035" y="228">Windows only</text>
+    </g>
+  </g>
+</svg>

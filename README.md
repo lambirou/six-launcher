@@ -1,160 +1,140 @@
-<p align="center">
-  <img src="src/Assets/Icone.svg" width="96" alt="">
-</p>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/six-launcher.svg#still">
+  <img src="docs/images/six-launcher.svg" alt="SixLauncher for Windows, macOS and Linux">
+</picture>
 
-<h1 align="center">SixLauncher</h1>
+**Install engine builds side by side, compare graphics profiles and switch back to a working setup.** SixLauncher bundles .NET and Avalonia. You supply the engine packages and game files.
 
-<p align="center">
-  <strong>One launcher. All engines. Keep your settings when you switch builds.</strong>
-</p>
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [Troubleshooting](#troubleshooting) · [Build from source](#building-from-source) · [Contribute](#contributing)
 
-<p align="center">
-  <a href="https://github.com/lambirou/six-launcher/releases"><strong>Download SixLauncher</strong></a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="https://github.com/lambirou/six-launcher/issues">Report a bug</a> ·
-  <a href="#contributing">Contribute</a>
-</p>
+## Download SixLauncher 3.0.3
 
-SixLauncher brings **LARP AMD, LarpCity, Vodka Vodka RDNA and Others** together. Compare graphics profiles, install engine builds side by side and switch back to a working setup without rebuilding your configuration.
+**Play on Windows.** On macOS and Linux, you can manage profiles, switch builds and check Windows engine packages for missing files.
 
-SixLauncher uses Avalonia on Windows, macOS and Linux.
+| Platform | Download | Size | Verify | Open |
+| :--- | :--- | ---: | :--- | :--- |
+| Windows x64 | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-win-x64.zip)** | 44.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-win-x64.zip.sha256) | `six-launcher.exe` |
+| macOS Apple Silicon | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-osx-arm64.zip)** | 43.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-osx-arm64.zip.sha256) | `SixLauncher.app` |
+| macOS Intel | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-osx-x64.zip)** | 45.1 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-osx-x64.zip.sha256) | `SixLauncher.app` |
+| Linux x64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-linux-x64.tar.gz)** | 42.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-linux-x64.tar.gz.sha256) | `SixLauncher` |
+| Linux ARM64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-linux-arm64.tar.gz)** | 40.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.3/SixLauncher-v3.0.3-linux-arm64.tar.gz.sha256) | `SixLauncher` |
 
-![SixLauncher home screen with engine selection, active profile and launch controls](docs/screenshots/home.png)
+[Release notes](https://github.com/lambirou/six-launcher/releases/tag/v3.0.3) · [All releases](https://github.com/lambirou/six-launcher/releases)
 
-> [!IMPORTANT]
-> **Game launch is available on Windows only.** On macOS and Linux you can manage profiles, switch builds and check Windows packages for missing files. SixLauncher bundles .NET and Avalonia. Supply your own engine packages and game files.
+> [!NOTE]
+> **Using SCL?** [Build SixLauncher from `main`](#building-from-source) to import an [SCL full package](https://github.com/lambirou/scl/releases). Version 3.0.3 supports LARP AMD, LarpCity AMD, Vodka and Vodka RDNA. SCL support was added after this release.
 
-## Download SixLauncher 3
-
-Choose the archive ending in the suffix below from [GitHub Releases](https://github.com/lambirou/six-launcher/releases). Extract the entire archive before opening the app. Each archive extracts to a `six-launcher` folder. On Windows the launcher reads base engine builds from `apps/` and stores its profiles, imported versions, saves and logs in `data/` beside the executable.
-
-| Platform            | Archive suffix       | Open              |
-| ------------------- | -------------------- | ----------------- |
-| Windows x64         | `win-x64.zip`        | `six-launcher.exe` |
-| macOS Apple Silicon | `osx-arm64.zip`      | `SixLauncher.app` |
-| macOS Intel         | `osx-x64.zip`        | `SixLauncher.app` |
-| Linux x64           | `linux-x64.tar.gz`   | `SixLauncher`     |
-| Linux ARM64         | `linux-arm64.tar.gz` | `SixLauncher`     |
-
-Linux requires an X11 or XWayland desktop session. The macOS preview is a development build. Gatekeeper may block it because it has not been notarized.
+Linux requires an X11 or XWayland desktop session. The macOS preview is a development build that has not been notarized, so Gatekeeper may block it on first launch.
 
 ## Quick start
 
-The interface follows the system display language when it is supported. You can override it from **Réglages → Langue de l’interface** (Settings → Interface language). English, French, Spanish, Portuguese (Brazil), Simplified Chinese and Arabic are available, with a right-to-left layout for Arabic. A manual choice is saved by SixLauncher without changing your game profiles. The labels below use the French interface with English in parentheses.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/workflow.svg#still">
+  <img src="docs/images/workflow.svg" alt="Import a local engine ZIP, select a profile, check files and shaders, then launch on Windows.">
+</picture>
 
-1. Open **Moteurs** (Engines), select an engine and choose **Importer un ZIP**. Pick a trusted local archive and confirm activation. You can also open the engine folder and install your package manually.
-2. On **Accueil** (Home), check your engine and profile. Select **Dossier du jeu** and choose the folder containing `game_scarlett_master.exe`.
-3. Open **Diagnostic** to check for missing files, dependencies and shaders.
-4. On Windows, select **Jouer** (Play). SixLauncher writes the active profile to the engine before starting it.
+Extract the entire SixLauncher archive into a writable folder. Open the app inside `six-launcher/` using the filename in the table above.
 
-If the game closes immediately, open the latest entry in **Historique** (History) and check the engine logs. “Démarré” means Windows started the process. It does not confirm that the game finished loading.
+1. Open **Engines**, select an engine and choose **Import a ZIP**. Pick a trusted local archive and confirm activation. You can also open the engine folder and install a package manually.
+2. On **Home**, check the selected engine and profile, then choose **Game folder** and select the folder containing your game executable.
+3. Open **Diagnostics** to check for missing files, dependencies and shaders.
+4. On Windows, select **Play**. SixLauncher writes the active profile to the engine before starting it.
 
-## Try new settings without losing your baseline
+If the game closes immediately, open the latest entry in **History** and check the engine logs. A started process confirms that Windows launched the engine. It does not confirm that the game finished loading.
 
-The screenshots below show the version 3 interface (Avalonia).
+## Screenshots
 
-| Profiles                                                                                                        | Graphics settings                                                                                                               |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [![Duplicate or import a profile in SixLauncher](docs/screenshots/profiles.png)](docs/screenshots/profiles.png) | [![Console profile, resolution, frame rate and scaling controls](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
-| Keep a working profile and edit a copy.                                                                         | Compare Series S and Series X settings.                                                                                         |
+| Home | Profiles |
+| :--- | :--- |
+| [![SixLauncher home screen with engine selection, active profile and launch controls](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Duplicate or import a profile in SixLauncher](docs/screenshots/profiles.png)](docs/screenshots/profiles.png) |
 
-SixLauncher remembers edits immediately. **Appliquer au moteur** (Apply), **Ctrl+S** (**⌘S** on Mac) or **Jouer** writes them to the engine. Profiles are grouped by engine and primary display resolution. Windows also detects the GPU and video memory.
+| Graphics settings |
+| :--- |
+| [![Console profile, resolution, frame rate and scaling controls](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
 
-### Settings exposed for each engine
+Keep a working profile and edit a copy when you want to test new settings. SixLauncher remembers edits immediately. **Apply to engine**, <kbd>Ctrl</kbd> + <kbd>S</kbd> (<kbd>⌘</kbd> + <kbd>S</kbd> on macOS) or **Play** writes them to the engine. Profiles are grouped by engine and primary display resolution.
 
-The shared catalogue is built from the files supplied with the selected build and is used for display, validation, reset and apply. Use **Rechercher** to find a key across every settings tab; the matching tab is shown in the help panel. **Réinitialiser la section** restores version-aware defaults. Settings that require a restart or belong to an unconfirmed engine family are labelled explicitly. Unknown keys already present in native files are preserved.
+| Goal | What to do |
+| :--- | :--- |
+| Test a different resolution | Duplicate the current profile, then edit and apply the copy. |
+| Keep changes made in game | On **Profiles**, create a profile from the current engine settings. |
+| Return to the original build | Select the initial version from the Engines page. Imported builds stay in separate folders. |
+| Restore settings and key bindings | Restore a copy from Backups and apply it. Game progress stays separate. |
 
-| Engine | Native settings read and written | Controls and prompts |
-| --- | --- | --- |
-| **LARP AMD** | `launcher-options.json` rows, `settings.ini` (`[picture]`, `[untested]`, `[layer]`), `options.ini`, `launcher.ini` (including `advanced`, `cache_dir`, HDR, overlay and worker settings) | `controls.ini` actions and free-text bindings; legacy `bindings.ini` retained for older builds. `prompts` offers Auto, Keyboard, Xbox and PlayStation and is disabled with an explanation on 4.5.1. |
-| **LarpCity AMD** | All 117 `settings.ini` keys grouped by native section, plus `options.ini`, `menu_style.ini`, `controls.ini` (created from `controls.example.ini`) and `prompts` in `user.env` | All documented actions, sensitivity, invert-Y, driving and aircraft controls as editable text or choices. `[untested]` keys are marked advanced. |
-| **Vodka 0.7.7** | `data/7952987A/settings.ini`, `bindings.ini`, `ultrawide/uw-options.ini`, and documented launch/diagnostic variables stored in `six-launcher.ini` | Full binding catalogue, Xbox/PlayStation/keyboard prompts, HDR, scaling, frame generation, latency, visual effects and advanced title keys. |
-| **Vodka RDNA 1.4.1** | Same native files under the package data root, with RDNA-only fields (`anti_lag`, pipeline workers, overlay language, diagnostic mode and script hooks) | Variant-specific controls are shown only on the matching fork. Options absent from the RDNA binary are hidden with an explanation. |
+## Troubleshooting
 
-SixLauncher sets `LARP_DATA_DIR` to the selected Vodka package’s `data/` folder so settings, saves and caches stay isolated between installations. Native launcher-only presentation fields that cannot be mapped safely to the engine (for example native theme or custom environment lists) remain owned by the native launcher and are not overwritten.
+| Symptom | What to try |
+| :--- | :--- |
+| The app does not open after extraction | Extract the entire archive into a writable folder and open the executable from the extracted `six-launcher` folder. |
+| The game folder cannot be found | Select the folder that directly contains the game executable expected by the selected engine. |
+| Diagnostics report missing files | Install the engine package again or import a complete trusted archive. |
+| The game closes immediately | Open the latest History entry, read the engine logs and rerun Diagnostics. |
+| macOS blocks the preview build | The preview has not been notarized. Open it through the macOS privacy settings in System Settings when you trust the download. |
+| Linux starts without a window | Use an X11 or XWayland desktop session. |
 
-| Goal                              | What to do                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Test a different resolution       | Open **Profils**, duplicate **Actuel** (Current), then edit and apply the copy.                  |
-| Keep changes made in game         | Choose **Profils → Reprendre les réglages du moteur** to create a profile from the engine files. |
-| Return to the original build      | Choose **Moteurs → Version initiale**. Imported builds stay in separate folders.                 |
-| Restore settings and key bindings | Open **Sauvegardes**, restore a copy and apply it. Game progress is separate.                    |
+> [!WARNING]
+> Download builds from [GitHub Releases](https://github.com/lambirou/six-launcher/releases). Compare the archive SHA-256 hash with the linked checksum file before running it. Never run scripts or commands posted in issue comments.
 
-### Game saves, archives and transfers
-
-**Sauvegardes → Parties** scans the selected engine’s `data/7952987A/saves` tree and lists only complete `SARC*` game containers. `Player`, `SettingsProfileSettings` and photos are excluded. For each container it shows the engine build, account, path, slot/version folder and integrity result. The internal ASAV timestamp is compared in UTC; when no reliable internal date exists, the list explicitly shows an estimated date from progression files. Equal or uncertain candidates are presented together and never selected automatically.
-
-- **Archive** writes a portable ZIP under `data/save-archives/` with a manifest, game date, archive date, format version, file sizes, file timestamps and SHA-256 hashes. You can name, export, import and verify archives from the interface. Import rejects absolute or escaping paths, duplicate/extra payload entries, inconsistent sizes and altered hashes.
-- **Archive after play** captures the current containers before launch. After the game exits, it archives only containers whose fingerprint changed. If the newest changed save is ambiguous, no archive is written and the ambiguity is reported. A pending snapshot is kept in `data/save-auto-archive.json` and retried on the next startup if the launcher closed while the game was running.
-- **Transfer or restore** asks for the target engine and account, warns when the target contains a newer save, verifies the staged copy, backs up the target under `data/save-backups/`, writes a transaction journal, and replaces only the selected container. The source and neighbouring saves are left untouched. After success, **Annuler** restores the previous target.
-
-#### Directional compatibility matrix
-
-The matrix is keyed by source engine/build, target engine/build and ASAV format version. Automated synthetic tests verify the transaction mechanics, but do not prove that a game can load another engine’s save. A cross-engine route is enabled only after a save has actually been loaded and saved again in the target game. No cross-engine route has been validated that way in this repository yet.
-
-| Source → Target | LARP AMD | LarpCity AMD | Vodka | Vodka RDNA |
-| --- | --- | --- | --- | --- |
-| **LARP AMD** | Same build: enabled | Not validated in game — blocked | Not validated in game — blocked | Not validated in game — blocked |
-| **LarpCity AMD** | Not validated in game — blocked | Same build: enabled | Not validated in game — blocked | Not validated in game — blocked |
-| **Vodka** | Not validated in game — blocked | Not validated in game — blocked | Same build: enabled | Not validated in game — blocked |
-| **Vodka RDNA** | Not validated in game — blocked | Not validated in game — blocked | Not validated in game — blocked | Same build: enabled |
-
-Different builds of the same engine also require explicit validation. The compatibility status for the selected source and target is displayed on the Saves page before any write. All write actions are blocked while the target game is running, when source and destination are the same, when accounts conflict, when the format is incompatible, when hashes do not match or when free space is insufficient.
-
-### Recovery after an interruption
-
-Transactions use `data/save-transfer-journal.json`. On startup and when the Saves page is opened, SixLauncher automatically recovers pending states:
-
-1. A `prepared` transfer restores the previous container from its temporary old path (or from the verified backup when needed) and removes only verified temporary files.
-2. A `verified` transfer rechecks the installed target fingerprint before cleaning the old container and marking the transfer complete.
-3. An `undoPrepared` operation restores the verified backup of the previous target and removes the interruption folder.
-
-If recovery reports a fingerprint or backup error, it leaves the files in place. Close the game, keep `save-transfer-journal.json`, `save-backups/` and the target container, then inspect the reported path before retrying. Do not delete the journal or backup while a transfer is unresolved.
-
-### Interface languages
-
-The launcher interface is available in English, French, Spanish, Portuguese (Brazil), Simplified Chinese and Arabic. The system display language is detected when possible, a manual choice is stored in SixLauncher’s profile state, and English is the fallback. Arabic switches the interface to a right-to-left layout; complex-script fonts fall back to a readable system family. Engine logs and native setting values stay unchanged.
-
-### Keyboard and controller
-
-Use **Q / E** to switch tabs, the **arrow keys** to navigate and adjust settings, **Enter** to confirm and **Esc** to return home. On Windows, use **LB / RB** and the D-pad on an XInput controller. The same shortcuts remain active in every language, including the mirrored Arabic layout.
-
-### Storage and upgrades
-
-SixLauncher keeps base engines in `apps/` and profiles, imported builds, settings/profile backups, save archives, save safety backups, journals and history in `data/`. Each engine keeps its active saves and caches in its own engine data folder; Vodka and RDNA launched by SixLauncher use their package `data/` and `cache/` folders through environment overrides.
-
-**Portable Windows installs** work when either `apps/` or `data/` sits beside the executable. To upgrade from version 2, keep those folders and extract version 3 alongside them.
-
-## Contributing
-
-**You can test the interface without a game or engine package.** The built-in smoke test uses four mock engines. It checks all eight screens at five widths, verifies the six language catalogs, switches languages without losing the active profile, exercises the right-to-left Arabic layout and keyboard navigation, reloads saved state and imports a ZIP.
-
-### Run locally
-
-Install the .NET 10 SDK and run these commands from the repository root in a graphical desktop session.
-
-```sh
-dotnet run --project SixLauncher.csproj -- --smoke-test
-dotnet run --project SixLauncher.csproj
-```
-
-### Pick a first contribution
-
-- **Reproduce a bug.** [Open an issue](https://github.com/lambirou/six-launcher/issues/new) with the launcher version, OS, architecture, engine build, steps to reproduce and expected versus actual behavior. Remove personal paths from logs and screenshots.
-- **Test keyboard navigation.** Try a compact window. For layout issues, include a screenshot, window dimensions and display scaling.
-- **Work on a macOS or Linux adapter.** Check paths, working directory and launch arguments. Document Series S/X selection, whether gameplay starts, log output and whether the same profile loads after restarting.
-
-| Directory                     | What lives here                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------------- |
-| [src/Core](src/Core/)         | Engine catalog, hardware detection, profiles and archives                       |
-| [src/UI](src/UI/)             | Shared pages and actions                                                        |
-| [src/Locales](src/Locales/)   | Embedded interface translations for the six supported languages                 |
-| [src/Avalonia](src/Avalonia/) | Version 3 desktop interface and [smoke test](src/Avalonia/LauncherSmokeTest.cs) |
-
-Create a branch in your fork and open a focused pull request. Describe the problem and how you tested the change. Include before-and-after screenshots for visual changes. Keep engine packages, game files and personal data out of the repository.
+## Technical details
 
 <details>
-<summary><strong>Package a self-contained version 3 build</strong></summary>
+<summary><strong>Engine settings and files</strong></summary>
+
+The shared catalogue is built from the files supplied with the selected build and drives display, validation, reset and apply. Use search to find a key across every settings tab. Resetting a section restores defaults for the selected build. Settings that require a restart or belong to an unconfirmed engine family are labelled explicitly. Unknown keys already present in native files are preserved.
+
+| Engine | Native settings read and written | Controls and prompts |
+| :--- | :--- | :--- |
+| LARP AMD | `launcher-options.json` rows, `settings.ini`, `options.ini` and `launcher.ini` | `controls.ini` actions and free-text bindings with legacy `bindings.ini` retained for older builds |
+| LarpCity AMD | All `settings.ini` keys grouped by native section, plus `options.ini`, `menu_style.ini`, `controls.ini` and prompts in `user.env` | Documented actions, sensitivity, invert-Y, driving and aircraft controls as editable text or choices |
+| Vodka 0.7.7 | `data/7952987A/settings.ini`, `bindings.ini`, `ultrawide/uw-options.ini` and launch variables stored in `six-launcher.ini` | Full binding catalogue, keyboard and controller prompts, scaling, frame generation, latency and advanced title keys |
+| Vodka RDNA 1.4.1 | The same native files under the package data root, with variant-only fields for latency, pipeline workers, overlay language, diagnostic mode and script hooks | Variant controls appear only on the matching build family |
+
+SixLauncher sets `LARP_DATA_DIR` to the selected Vodka package data folder so settings, saves and caches stay isolated between installations. Native presentation fields that cannot be mapped safely to the engine remain owned by that engine and are left untouched.
+
+</details>
+
+<details>
+<summary><strong>Game saves, archives and transfers</strong></summary>
+
+The Saves page scans the selected engine save tree and lists only complete game containers. Player data, settings profiles and photos are excluded. Each entry shows the engine build, account, path, slot or version folder and integrity result. Dates use the internal container timestamp in UTC when available and an estimated date from progression files otherwise. Equal or uncertain candidates are shown together and are never selected automatically.
+
+- **Archive** writes a portable ZIP under `data/save-archives/` with a manifest, game date, archive date, format version, file sizes, file timestamps and SHA-256 hashes. Archives can be named, exported, imported and verified from the interface. Import rejects absolute or escaping paths, duplicate or extra payload entries, inconsistent sizes and altered hashes.
+- **Archive after play** captures the current containers before launch and archives only containers whose fingerprint changed after the game exits. An ambiguous newest save produces no archive and reports the ambiguity. A pending snapshot is kept in `data/save-auto-archive.json` and retried on the next startup.
+- **Transfer or restore** asks for the target engine and account, warns about a newer target save, verifies the staged copy, backs up the target under `data/save-backups/`, writes a transaction journal and replaces only the selected container. The source and neighbouring saves stay untouched, and Undo restores the previous target after success.
+
+Cross-engine transfers stay disabled until a save has actually been loaded and saved again in the target game. Different builds of the same engine also require explicit validation. All write actions are blocked while the target game runs, when source and destination match, when accounts conflict, when formats are incompatible, when hashes differ or when free space is insufficient.
+
+| Source → Target | LARP AMD | LarpCity AMD | Vodka | Vodka RDNA |
+| :--- | :--- | :--- | :--- | :--- |
+| LARP AMD | Same build enabled | Blocked pending validation | Blocked pending validation | Blocked pending validation |
+| LarpCity AMD | Blocked pending validation | Same build enabled | Blocked pending validation | Blocked pending validation |
+| Vodka | Blocked pending validation | Blocked pending validation | Same build enabled | Blocked pending validation |
+| Vodka RDNA | Blocked pending validation | Blocked pending validation | Blocked pending validation | Same build enabled |
+
+</details>
+
+<details>
+<summary><strong>Recovery after an interruption</strong></summary>
+
+Transactions use `data/save-transfer-journal.json`. On startup and when the Saves page opens, SixLauncher recovers pending states automatically. A prepared transfer restores the previous container. A verified transfer rechecks the installed target fingerprint before completing cleanup. An interrupted undo restores the verified backup of the previous target.
+
+When recovery reports a fingerprint or backup error, the files stay in place. Close the game, keep the journal, the `save-backups/` folder and the target container, then inspect the reported path before retrying. Do not delete the journal or a backup while a transfer remains unresolved.
+
+</details>
+
+<details>
+<summary><strong>Languages, keyboard and storage</strong></summary>
+
+Choose **Settings → Interface language** to override the system language without affecting profiles. The interface is available in English, French, Spanish, Portuguese (Brazil), Simplified Chinese and Arabic. A manual choice is stored in SixLauncher profile state with English as fallback. Arabic switches the layout to right-to-left while engine logs and native setting values stay unchanged.
+
+Use **Q** and **E** to switch tabs, the arrow keys to navigate and adjust settings, **Enter** to confirm and **Esc** to return home. On Windows, **LB** and **RB** with the D-pad work on an XInput controller. The same shortcuts stay active in every language, including the mirrored Arabic layout.
+
+Base engines live in `apps/`. Profiles, imported builds, backups, save archives, safety backups, journals and history live in `data/`. Each engine keeps active saves and caches in its own data folder. Portable Windows installs work when either folder sits beside the executable. For an upgrade from version 2, keep those folders and extract version 3 alongside them.
+
+</details>
+
+<details>
+<summary><strong>Package a self-contained build</strong></summary>
 
 Release builds produce one compressed, self-contained executable per platform. The portable archive also includes both licenses, the default selector and the empty `apps/` and `data/` folders. The Windows x64 script builds, smoke-tests and packages the launcher with the .NET 10 SDK and Python 3.12.
 
@@ -162,7 +142,7 @@ Release builds produce one compressed, self-contained executable per platform. T
 ./package-windows.ps1 -Version v3.0.3
 ```
 
-For a standalone build, run `./build.ps1` (Windows x64 by default). Use `./build.ps1 -DebugBuild` for development. To package a different target, set the runtime and version in PowerShell.
+For a standalone build, run `./build.ps1` for Windows x64 by default or use `-DebugBuild` during development. To package another target, set the runtime and version in PowerShell and pass them to the packaging script.
 
 ```powershell
 $rid = 'linux-x64'
@@ -171,11 +151,35 @@ $version = '3.0.3'
 python package.py "dist/compact/$rid" $rid $version
 ```
 
-[package.py](package.py) writes the archive and SHA-256 checksum to `dist/`. Run the extracted executable with `--smoke-test` in a desktop session. On macOS, look inside `SixLauncher.app/Contents/MacOS/`.
-
-The [release workflow](.github/workflows/release.yml) builds all five targets and prepares a draft release for version tags.
+[package.py](package.py) writes the archive and SHA-256 checksum to `dist/`. Run the extracted executable with `--smoke-test` in a desktop session. On macOS, look inside `SixLauncher.app/Contents/MacOS/`. The [release workflow](.github/workflows/release.yml) builds all five targets and prepares a draft release for version tags.
 
 </details>
+
+## Building from source
+
+Install the .NET 10 SDK and run these commands from the repository root in a graphical desktop session.
+
+```sh
+dotnet run --project SixLauncher.csproj -- --smoke-test
+dotnet run --project SixLauncher.csproj
+```
+
+The built-in smoke test uses mock engines, so you can run it without game files. It checks all eight screens at five widths, verifies the six language catalogues, switches languages without losing the active profile, exercises the right-to-left Arabic layout and keyboard navigation, reloads saved state and imports a ZIP.
+
+## Contributing
+
+- **Reproduce a bug.** [Open an issue](https://github.com/lambirou/six-launcher/issues/new) with the launcher version, operating system, architecture, engine build, steps to reproduce and expected versus actual behavior. Remove personal paths from logs and screenshots.
+- **Test keyboard navigation.** Try a compact window. For layout issues, include a screenshot, window dimensions and display scaling.
+- **Work on a macOS or Linux adapter.** Check paths, working directory and launch arguments. Document whether gameplay starts, what the logs report and whether the same profile loads after restarting.
+
+| Directory | What lives here |
+| :--- | :--- |
+| [src/Core](src/Core/) | Engine catalog, hardware detection, profiles and archives |
+| [src/UI](src/UI/) | Shared pages and actions |
+| [src/Locales](src/Locales/) | Embedded interface translations for the six supported languages |
+| [src/Avalonia](src/Avalonia/) | Desktop interface and [smoke test](src/Avalonia/LauncherSmokeTest.cs) |
+
+Create a branch in your fork and open a focused pull request. Describe the problem and how you tested the change. Include before-and-after screenshots for visual changes. Keep engine packages, game files and personal data out of the repository.
 
 ## License
 

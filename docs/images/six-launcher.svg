@@ -1,0 +1,71 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" width="1200" height="350" viewBox="0 0 1200 350" role="img" aria-labelledby="title desc">
+  <title id="title">SixLauncher</title>
+  <desc id="desc">The SixLauncher logo beside a stack of engine profiles and a play button. Windows, macOS and Linux.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".42">
+      <stop stop-color="#160f25"/><stop offset="1" stop-color="#361a48"/>
+    </linearGradient>
+    <linearGradient id="panel" x2=".9" y2="1">
+      <stop stop-color="#74377c"/><stop offset="1" stop-color="#301a47"/>
+    </linearGradient>
+    <linearGradient id="top" x2=".9" y2=".8">
+      <stop stop-color="#ffe2fa"/><stop offset="1" stop-color="#ff91cc"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.2" fill="#cc9cfc" opacity=".3"/></pattern>
+    <clipPath id="bounds"><rect width="1200" height="350" rx="22"/></clipPath>
+    <path id="tile" d="M-144-7 -15-71Q0-78 15-71L144-7Q159 0 144 7L15 71Q0 78-15 71L-144 7Q-159 0-144-7Z"/>
+    <g id="deck">
+      <path d="M-151 0v18q0 4 7 7l129 64q15 7 30 0l129-64q7-3 7-7V0" fill="#190e2b" stroke="#ab75c4" stroke-width="2"/>
+      <use href="#tile" fill="url(#panel)" stroke="#dfa9ff" stroke-width="2"/>
+      <path d="M-122 0 0-60 122 0 0 60Z" fill="none" stroke="#ffb9e2" stroke-width="2" opacity=".52"/>
+      <path d="M-124 24l34 17" stroke="#ffa9d9" stroke-width="6" stroke-linecap="round"/>
+      <path d="M85 43l8-4m7-3 8-4m7-3 8-4" stroke="#b592ff" stroke-width="5"/>
+    </g>
+  </defs>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .float { animation: hover 5s ease-in-out infinite }
+      .signal { animation: travel 8s linear infinite }
+      .light { animation: glow 5s ease-in-out infinite }
+    }
+    @keyframes hover { 0%,100% {transform:translateY(0)} 50% {transform:translateY(-12px)} }
+    @keyframes travel { to {stroke-dashoffset:-640} }
+    @keyframes glow { 0%,100% {opacity:.38} 50% {opacity:.88} }
+    #still:target * { animation: none !important }
+  </style>
+  <g clip-path="url(#bounds)">
+    <rect width="1200" height="350" fill="url(#bg)"/>
+    <rect x="600" width="600" height="350" fill="url(#dots)"/>
+    <g fill="none" stroke="#995cba" stroke-width="2">
+      <path d="M513 389 812 241H992l260-130M513 409 817 258H998l256-127M597-52l240 119h210l179 89M575-44l252 125h218l199 99" opacity=".6"/>
+      <path id="route" d="M550 315l198-99h240l241-120M602 4l188 94h250l208 104"/>
+      <use href="#route" class="signal" stroke="#ffd0f0" stroke-width="4" stroke-linecap="round" stroke-dasharray="38 282"/>
+    </g>
+    <g transform="translate(902 235)">
+      <use href="#tile" y="19" fill="#160924" opacity=".7"/>
+      <use href="#deck"/>
+      <use href="#deck" y="-58"/>
+      <g class="float">
+        <g transform="translate(0 -121)">
+          <use href="#deck"/>
+          <use href="#tile" fill="url(#top)" stroke="#fff0ff" stroke-width="2"/>
+          <path d="M-21-36Q-29-39-29-30V30Q-29 39-21 36L53 5Q62 0 53-5Z" fill="#501f60"/>
+        </g>
+      </g>
+    </g>
+    <g class="light" fill="#ffd3f0">
+      <path d="m709 102 4 12 12 4-12 4-4 12-4-12-12-4 12-4zm383 104 4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/>
+      <circle cx="1112" cy="64" r="4"/><circle cx="677" cy="278" r="4"/>
+    </g>
+  </g>
+  <!-- SixLauncher mark from src/Assets/Logo.svg -->
+  <g transform="translate(48 82) scale(1.16)">
+    <path fill="#ffa9d9" d="M3 37 14 24H35L24 37ZM21 17 29 7H50L41 17Z"/>
+    <path fill="#fff" fill-rule="evenodd" d="M99 7H57L27 43 11 93H79L96 40H53L65 26H93ZM44 58H69L64 75H39Z"/>
+  </g>
+  <text x="182" y="170" font-family="Segoe UI,Arial,sans-serif" font-weight="700" font-size="84" letter-spacing="-4" fill="#fff6ff">SixLauncher</text>
+  <g font-family="Consolas,monospace" font-size="21" letter-spacing="3" fill="#ffc5e9">
+    <text x="66" y="251">WINDOWS</text><text x="253" y="251">macOS</text><text x="409" y="251">LINUX</text>
+    <path d="M210 233l-8 20m164-20-8 20" stroke="#b089e6" stroke-width="3"/>
+  </g>
+</svg>
