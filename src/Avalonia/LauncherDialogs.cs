@@ -258,7 +258,9 @@ internal sealed partial class Launcher
         return new Window
         {
             Title = caption, Width = Math.Min(480, View.Bounds.Width), Background = Background,
-            SizeToContent = SizeToContent.Height, CanResize = false, Content = content,
+            WindowDecorations = WindowDecorations.Full, ExtendClientAreaToDecorationsHint = false,
+            SizeToContent = SizeToContent.Height, CanResize = false, CanMinimize = false, CanMaximize = false,
+            Content = content,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             FlowDirection = Localization.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
         };

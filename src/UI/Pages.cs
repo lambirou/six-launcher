@@ -377,6 +377,15 @@ namespace SixLauncher
         }
         private void BuildPage()
         {
+            if (package.IsLarpMoreBetter && (page == 0 || page == ProfilesPage || page == SettingsPage))
+            {
+                if (page == SettingsPage) LanguageRow();
+                EngineRow();
+                if (LaunchSupported && package.HasOriginalScript)
+                    Tool(Localization.T("action.engineTool"), () => { EnsureClosed(); using (package.StartOriginal()) { } });
+                Tool(Localization.T("action.gameFolder"), Browse);
+                return;
+            }
             switch(page)
             {
                 case 0:
@@ -433,12 +442,17 @@ namespace SixLauncher
                 case HardwarePage:
                     var recommendation=profile.Copy(Localization.T("profile.default.recommended"));Recommend(recommendation,0);
                     var v=recommendation.Values;
-                    string extra=Engine==1?"":"\n"+v["resolution"]+" · "+v["upscaler"].ToUpperInvariant()+" "+Localization.Choice("upscaler_mode","quality","Qualité");
-                    var desc=Localization.Format("hardware.recommendedSummary",v["profile"].ToUpperInvariant(),60,extra);
+                    string extra=Engine==1 || package.IsLarpMoreBetter?"":"\n"+v["resolution"]+" · "+v["upscaler"].ToUpperInvariant()+" "+Localization.Choice("upscaler_mode","quality","Qualité");
+                    var desc=package.IsLarpMoreBetter ? EngineLabel : Localization.Format("hardware.recommendedSummary",v["profile"].ToUpperInvariant(),60,extra);
                     Row(Localization.T("hardware.gpu"),HardwareDisplay(card.Name),desc);
                     Row(Localization.T("hardware.videoMemory"),card.MemoryGB>0?Localization.Format("hardware.memoryValue",card.MemoryGB):Localization.T("hardware.unknown"),Localization.T("hardware.videoMemoryHelp"));
                     Row(Localization.T("hardware.driver"),String.IsNullOrEmpty(card.Driver)?Localization.T("hardware.unknown"):card.Driver,Localization.T("hardware.driverHelp"));
                     Row(Localization.T("hardware.display"),HardwareDisplay(screen),Localization.T("hardware.displayHelp"));
+                    if (package.IsLarpMoreBetter)
+                    {
+                        Tool(Localization.T("action.advancedSettings"), () => Go(SettingsPage));
+                        break;
+                    }
                     Row(Localization.T("hardware.createRecommended"),Engine==1?"Series "+v["profile"].ToUpperInvariant():v["upscaler"].ToUpperInvariant(),desc,()=>{AddProfile(recommendation);Go(ProfilesPage);});
                     Tool(Localization.T("action.createRecommended"),()=>{AddProfile(recommendation);Go(ProfilesPage);},PlusIcon);
                     break;

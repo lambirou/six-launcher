@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace SixLauncher
 {
@@ -13,6 +15,8 @@ namespace SixLauncher
         private const string VodkaUltrawideFile = @"ultrawide\uw-options.ini";
         private const string VodkaBindingsFile = "bindings.ini";
         public bool IsVodka { get; private set; }
+        public bool IsVodkaContinued => IsVodka && String.Equals(new DirectoryInfo(Root).Name, "vodka-continued", StringComparison.OrdinalIgnoreCase);
+        public string VodkaExecutable => IsVodkaContinued ? "vodka-continued.exe" : "vodka.exe";
 
         private bool IsRdna
         {
@@ -233,6 +237,15 @@ namespace SixLauncher
                 "default", "Automatique", "20", "20 i/s", "30", "30 i/s", "40", "40 i/s", "60", "60 i/s"),
             Switch("first_person_view", "Vue à la première personne", "La touche F7 change de caméra en jeu.")
         };
+
+        internal Setting[] VodkaGameForVersion()
+        {
+            if (!SupportsVodka08) return VodkaGame;
+            return VodkaGame.Select(option => option.Key == "rate"
+                ? new Setting("rate", "Cadence maximale", "Nombre d’images rendues par seconde avant génération.",
+                    "default", "Automatique", "20", "20 i/s", "30", "30 i/s", "40", "40 i/s", "60", "60 i/s", "120", "120 i/s")
+                : option).ToArray();
+        }
         public static readonly Setting[] VodkaGraphics = {
             MenuSettings.Display.Single(s => s.Key == "resolution"),
             Switch("vsync", "Synchronisation verticale", "Synchronise les images avec le rafraîchissement de l’écran."),
@@ -285,21 +298,107 @@ namespace SixLauncher
         {
             get
             {
-                return VodkaGame.Concat(VodkaGraphics).Concat(NativeGraphicsForVersion()).Concat(VodkaUltrawide)
+                return VodkaGameForVersion().Concat(VodkaGraphics).Concat(NativeGraphicsForVersion()).Concat(VodkaUltrawide)
                     .Concat(VodkaLauncher).Concat(VodkaControls).Concat(VodkaBindings).Concat(VodkaAdvanced).Concat(VodkaFixes);
             }
         }
 
-        internal bool SupportsVodka08 => IsVodka && !IsRdna &&
-            System.Version.TryParse(EngineCatalog.VersionOf(this), out var version) && version >= new System.Version(0, 8);
+        private bool SupportsVodkaVersion(int major, int minor)
+        {
+            if (!IsVodka || IsRdna) return false;
+            Match match = Regex.Match(EngineCatalog.VersionOf(this), @"\A(?<version>\d+\.\d+(?:\.\d+)?)(?:[-+].*)?\z");
+            System.Version version;
+            return match.Success && System.Version.TryParse(match.Groups["version"].Value, out version) &&
+                version >= new System.Version(major, minor);
+        }
+
+        internal bool SupportsVodka08 => SupportsVodkaVersion(0, 8);
+        internal bool SupportsVodka09 => SupportsVodkaVersion(0, 9);
 
         internal IEnumerable<Setting> NativeGraphicsForVersion()
         {
-            if (!SupportsVodka08) return VodkaNativeGraphics;
-            return VodkaNativeGraphics.Select(option => option.Key == "upscaler_sharpener"
-                ? NativeChoice(option.Key, "Filtre de netteté", "RCAS et NIS fonctionnent avec DLSS ou FSR. CAS nécessite DLSS.",
-                    VodkaSettingsFile, "default", false, "default", "rcas", "cas", "nis")
-                : option);
+            bool modern = SupportsVodka08;
+            bool latest = modern && SupportsVodka09;
+            var list = new List<Setting>();
+            foreach (Setting option in VodkaNativeGraphics)
+            {
+                if (modern && option.Key == "upscaler_sharpener")
+                {
+                    list.Add(NativeChoice(option.Key, "Filtre de netteté", "RCAS et NIS fonctionnent avec DLSS ou FSR. CAS nécessite DLSS.",
+                        VodkaSettingsFile, "default", false, "default", "rcas", "cas", "nis"));
+                }
+                else if (modern && option.Key == "frame_warp_reach")
+                {
+                    list.Add(NativeChoice(option.Key, "Portée de Frame Warp", "Angle maximal utilisé par Frame Warp expérimental.",
+                        VodkaSettingsFile, "default", false, "default", "1.0", "1.5", "1.9", "2.5", "3.0", "4.0"));
+                }
+                else if (modern && option.Key == "first_person_fov")
+                {
+                    var modernFov = new List<string> { "default" };
+                    for (int fov = 70; fov <= 120; fov++) modernFov.Add(fov.ToString(CultureInfo.InvariantCulture));
+                    list.Add(NativeChoice(option.Key, "Champ de vision à la première personne", "Angle horizontal de base de 70 à 120 degrés.",
+                        VodkaSettingsFile, "default", false, modernFov.ToArray()));
+                }
+                else if (modern && option.Key == "draw_scale")
+                {
+                    list.Add(NativeChoice(option.Key, "Échelle de dessin", "Pourcentage de résolution de rendu du titre.",
+                        VodkaSettingsFile, "default", false, "default", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%", "125%", "150%"));
+                }
+                else if (modern && (option.Key == "crowd_density" || option.Key == "traffic_density"))
+                {
+                    list.Add(NativeChoice(option.Key, option.Key == "crowd_density" ? "Densité de la foule" : "Densité de circulation",
+                        "Pourcentage de population affichée.", VodkaSettingsFile, "default", false,
+                        "default", "0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%"));
+                }
+                else if (modern && option.Key == "panel_scale")
+                {
+                    list.Add(NativeChoice(option.Key, "Taille du panneau de performances", "Échelle du panneau de performances de 75 à 200 %.",
+                        VodkaSettingsFile, "default", false, "default", "75%", "100%", "125%", "150%", "200%"));
+                }
+                else if (modern && (option.Key == "left_stick_sensitivity" || option.Key == "right_stick_sensitivity"))
+                {
+                    list.Add(NativeChoice(option.Key, option.Key == "left_stick_sensitivity" ? "Sensibilité du stick gauche" : "Sensibilité du stick droit",
+                        "Sensibilité de la manette, en pourcentage.", VodkaSettingsFile, "default", false,
+                        "default", "25%", "50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%", "175%", "200%"));
+                }
+                else list.Add(option);
+            }
+            if (modern)
+            {
+                list.Add(NativeChoice("panel_position", "Position du panneau de performances", "Choisit le coin de l’écran où s’affiche le panneau de performances.",
+                    VodkaSettingsFile, "default", false, "default", "top-left", "top-right", "bottom-left", "bottom-right"));
+                list.Add(NativeChoice("menu_scale", "Taille du menu des réglages", "Redimensionne le menu F10 et son texte.",
+                    VodkaSettingsFile, "default", false, "default", "75%", "80%", "85%", "90%", "95%", "100%", "105%", "110%", "115%"));
+                list.Add(NativeChoice("overlay_opacity", "Opacité des incrustations", "Opacité du panneau de performances, du menu et des notifications.",
+                    VodkaSettingsFile, "default", false, "default", "40%", "45%", "50%", "55%", "60%", "65%", "70%", "75%", "80%", "85%", "90%", "95%", "100%"));
+            }
+            if (latest)
+            {
+                list.Add(NativeChoice("frame_pacing", "Cadencement fluide des images", "Espace régulièrement les images quand le jeu tourne sous la limite de cadence ; peut ajouter un léger délai.",
+                    VodkaSettingsFile, "default", false, "default", "off", "on"));
+                list.Add(NativeChoice("color_filter", "Filtre de couleur", "Réduit la dominante jaune de l’image, de 0 % à 100 %.",
+                    VodkaSettingsFile, "default", false, "default", "0%", "25%", "50%", "75%", "100%"));
+                list.Add(NativeChoice("panel_key", "Touche du panneau de performances", "Touche qui fait défiler le panneau de performances, ou désactivation.",
+                    VodkaSettingsFile, "default", false, "default", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f11", "f12",
+                    "insert", "home", "end", "pageup", "pagedown", "pause", "scrolllock", "printscreen", "off"));
+                list.Add(NativeChoice("neural_rendering_passes", "Passes du rendu neuronal", "Nombre de passes empilées par image du rendu neuronal expérimental.",
+                    VodkaSettingsFile, "default", false, "default", "1x", "2x", "3x"));
+                list.Add(NativeChoice("neural_rendering_style", "Style du rendu neuronal", "Style de contraste et d’exposition du rendu neuronal expérimental.",
+                    VodkaSettingsFile, "default", false, "default", "natural", "standard", "cinematic"));
+                list.Add(NativeChoice("neural_rendering_strength", "Force du rendu neuronal", "Mélange le rendu neuronal avec l’image du jeu en lumière linéaire.",
+                    VodkaSettingsFile, "default", false, "default", "100%", "80%", "60%", "40%", "20%"));
+                list.Add(NativeChoice("neural_rendering_detail", "Détail du rendu neuronal", "Réglage du détail fin et du micro-contraste ajoutés par le rendu neuronal.",
+                    VodkaSettingsFile, "default", false, "default", "100%", "75%", "50%", "25%", "0%"));
+                list.Add(NativeChoice("neural_rendering_local_tone", "Tonalité locale du rendu neuronal", "Force du mappage local de contraste et de tonalité.",
+                    VodkaSettingsFile, "default", false, "default", "0%", "25%", "50%", "75%", "100%"));
+                list.Add(NativeChoice("neural_rendering_skin_detail", "Détail de peau du rendu neuronal", "Force du détail sur la peau des personnages.",
+                    VodkaSettingsFile, "default", false, "default", "auto", "0%", "25%", "50%", "75%", "100%"));
+                list.Add(NativeChoice("neural_rendering_auto_mask", "Masque automatique du rendu neuronal", "Laisse le rendu neuronal masquer automatiquement les personnages et éléments au premier plan.",
+                    VodkaSettingsFile, "default", false, "default", "off", "on"));
+                list.Add(NativeChoice("neural_rendering_preset", "Préréglage du rendu neuronal", "Variante du modèle : automatique, A ou B.",
+                    VodkaSettingsFile, "default", false, "default", "auto", "A", "B"));
+            }
+            return list;
         }
 
         public Setting VodkaResolution()
@@ -308,6 +407,10 @@ namespace SixLauncher
             bool modern = SupportsVodka08;
             if (IsRdna || modern) values.AddRange(new[] { "5120x1440", "3840x1600", "2560x1080" });
             if (modern) values.Add("5120x2160");
+            if (SupportsVodka09)
+                values.AddRange(new[] { "3840x1080", "2880x1920", "2880x1800", "2160x1440", "1600x1200", "1600x900",
+                    "1280x800",
+                    "1440x1080", "1440x900", "1280x960" });
             var pairs = new string[values.Count * 2];
             for (int i = 0; i < values.Count; i++)
             {
@@ -424,13 +527,16 @@ namespace SixLauncher
                 group[nativeKey] = value;
             }
             foreach (var group in grouped)
-                files.Add(ConfigFile.Read(VodkaNativePath(group.Key)).Patch(group.Value, null));
+            {
+                string section = String.Equals(group.Key, VodkaSettingsFile, StringComparison.OrdinalIgnoreCase) ? "[picture]" : null;
+                files.Add(ConfigFile.Read(VodkaNativePath(group.Key)).Patch(group.Value, section));
+            }
             return legacy;
         }
 
         private IList<string> VodkaMissing()
         {
-            var missing = new[] { "vodka.exe", @"D3D12\D3D12Core.dll" }.Where(f => !File.Exists(At(f))).ToList();
+            var missing = new[] { VodkaExecutable, @"D3D12\D3D12Core.dll" }.Where(f => !File.Exists(At(f))).ToList();
             if (!Directory.Exists(At("shader-replace")) || !Directory.EnumerateFiles(At("shader-replace"), "*.dxil").Any())
                 missing.Add(@"shader-replace\*.dxil");
             if (IsRdna && !File.Exists(At(@"fsr\amd_fidelityfx_loader_dx12.dll")))
@@ -464,7 +570,7 @@ namespace SixLauncher
         {
             if (!HasGame(preferences.GameDirectory)) throw new FileNotFoundException(Localization.T("error.gameNotFound"));
             var game = Path.Combine(preferences.GameDirectory, GameExecutable);
-            var info = new ProcessStartInfo(At("vodka.exe"),
+            var info = new ProcessStartInfo(At(VodkaExecutable),
                 "run \"" + game + "\" --execute --console series-" + preferences.Values["profile"])
                 { WorkingDirectory = Root, UseShellExecute = false, CreateNoWindow = true };
             var env = info.EnvironmentVariables;

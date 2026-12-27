@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -23,13 +22,11 @@ internal sealed partial class Launcher
     private readonly Grid root = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
     private readonly Grid heading = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
     private Grid headerGrid, footerGrid;
-    private StackPanel headerDrag;
+    private StackPanel headerBrand;
     private Button diagnosticsButton;
     private readonly TextBlock brand = Label("SIXLAUNCHER", 33, Brushes.White);
     private readonly ContentControl signal = new();
     private readonly TextBlock summary = Label("", 17, Muted);
-    private readonly StackPanel captions = new() { Orientation = Orientation.Horizontal };
-    private Button minimizeButton, maximizeButton, closeButton;
     private readonly Button gpu;
     private readonly Button secondary;
     private readonly Viewbox logo = new();
@@ -44,7 +41,7 @@ internal sealed partial class Launcher
 
     private Grid Header()
     {
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         headerGrid = header;
         var emblem = new Canvas { Width = 100, Height = 100 };
         emblem.Children.Add(new Avalonia.Controls.Shapes.Path
@@ -61,60 +58,21 @@ internal sealed partial class Launcher
         brand.FontWeight = FontWeight.Normal;
         brand.RenderTransform = new SkewTransform(-10, 0);
         brand.VerticalAlignment = VerticalAlignment.Center;
-        var drag = new StackPanel
+        var brandGroup = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Background = Brushes.Transparent,
-            Spacing = 12, Children = { logo, brand }
+            Orientation = Orientation.Horizontal, Spacing = 12, Children = { logo, brand }
         };
-        headerDrag = drag;
-        header.Children.Add(drag);
+        headerBrand = brandGroup;
+        header.Children.Add(brandGroup);
         Grid.SetColumn(gpu, 1);
         header.Children.Add(gpu);
-        if (OperatingSystem.IsWindows())
-        {
-            View.WindowDecorations = WindowDecorations.BorderOnly;
-            drag.PointerPressed += (_, e) =>
-            {
-                if (!e.GetCurrentPoint(drag).Properties.IsLeftButtonPressed) return;
-                if (e.ClickCount == 2) ToggleMaximize();
-                else View.BeginMoveDrag(e);
-            };
-            captions.Children.Add(new Border { Width = 1, Height = 26, Background = Line, Margin = new Thickness(12, 0, 6, 0) });
-            minimizeButton = Caption(MinimizeIcon, Localization.T("window.minimize"), () => View.WindowState = WindowState.Minimized);
-            captions.Children.Add(minimizeButton);
-            maximizeButton = Caption(MaximizeIcon, Localization.T("window.maximize"), ToggleMaximize);
-            View.PropertyChanged += (_, e) =>
-            {
-                if (e.Property != Window.WindowStateProperty) return;
-                bool full = View.WindowState == WindowState.Maximized;
-                maximizeButton.Content = VectorIcon(full ? RestoreIcon : MaximizeIcon, 20, null, maximizeButton);
-                Describe(maximizeButton, full ? Localization.T("window.restore") : Localization.T("window.maximize"));
-            };
-            captions.Children.Add(maximizeButton);
-            closeButton = Caption(CloseIcon, Localization.T("window.close"), View.Close);
-            captions.Children.Add(closeButton);
-            Grid.SetColumn(captions, 2);
-            header.Children.Add(captions);
-        }
         return header;
     }
-
-    private void ToggleMaximize() => View.WindowState = View.WindowState == WindowState.Maximized
-        ? WindowState.Normal : WindowState.Maximized;
 
     private static void Describe(Button button, string text)
     {
         ToolTip.SetTip(button, text);
         Avalonia.Automation.AutomationProperties.SetName(button, text);
-    }
-
-    private Button Caption(string drawing, string name, Action action)
-    {
-        var button = ActionButton("", action);
-        button.Content = VectorIcon(drawing, 20, null, button);
-        button.Margin = default;
-        Describe(button, name);
-        return button;
     }
 
     private Button Shortcut(string key, int delta)
@@ -240,11 +198,6 @@ internal sealed partial class Launcher
         brand.TextWrapping = TextWrapping.NoWrap;
         artwork.Stretch = compact ? Stretch.UniformToFill : Stretch.Fill;
         gpu.IsVisible = !compact;
-        foreach (var item in captions.Children.OfType<Button>())
-        {
-            item.Width = compact ? 34 : 50;
-            item.Height = compact ? 32 : 44;
-        }
         navigation.IsVisible = navStrip.IsVisible = !compact;
         compactNavigation.IsVisible = compact;
         body.ColumnDefinitions = new ColumnDefinitions(compact ? "*" : "735,*");
@@ -294,21 +247,19 @@ internal sealed partial class Launcher
         heading.FlowDirection = title.FlowDirection = helpTitle.FlowDirection = helpText.FlowDirection = context.FlowDirection = direction;
         status.FlowDirection = summary.FlowDirection = notice.FlowDirection = direction;
         actions.FlowDirection = tabs.FlowDirection = navigation.FlowDirection = navStrip.FlowDirection = compactNavigation.FlowDirection = direction;
-        captions.FlowDirection = direction;
         navStrip.HorizontalAlignment = rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         if (headerGrid != null) headerGrid.FlowDirection = direction;
         if (footerGrid != null) footerGrid.FlowDirection = direction;
-        if (headerDrag != null)
+        if (headerBrand != null)
         {
-            headerDrag.FlowDirection = direction;
-            headerDrag.HorizontalAlignment = rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+            headerBrand.FlowDirection = direction;
+            headerBrand.HorizontalAlignment = rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         }
         if (headerGrid != null)
         {
-            headerGrid.ColumnDefinitions = new ColumnDefinitions(rtl ? "Auto,Auto,*" : "*,Auto,Auto");
-            Grid.SetColumn(headerDrag, rtl ? 2 : 0);
-            Grid.SetColumn(gpu, 1);
-            Grid.SetColumn(captions, rtl ? 0 : 2);
+            headerGrid.ColumnDefinitions = new ColumnDefinitions(rtl ? "Auto,*" : "*,Auto");
+            Grid.SetColumn(headerBrand, rtl ? 1 : 0);
+            Grid.SetColumn(gpu, rtl ? 0 : 1);
         }
         if (compact)
         {

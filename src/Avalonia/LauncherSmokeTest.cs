@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Avalonia;
@@ -52,9 +53,16 @@ internal sealed partial class Launcher
         Require(graphicsContent.Children.Count == 3 && graphicsContent.Children[0] is Viewbox &&
             graphicsContent.Children[1] is TextBlock && graphicsContent.Children[2] is Viewbox,
             "L’en-tête doit afficher une icône de carte graphique et un chevron autour du libellé");
-        if (OperatingSystem.IsWindows())
-            Require(new[] { minimizeButton, maximizeButton, closeButton }.All(button => button.Content is Viewbox),
-                "Les commandes de fenêtre doivent utiliser des icônes vectorielles");
+        Require(View.WindowDecorations == WindowDecorations.Full && !View.ExtendClientAreaToDecorationsHint &&
+            View.CanMinimize && View.CanMaximize && View.CanResize,
+            "La fenêtre principale doit utiliser les décorations et commandes natives du système");
+        Require(headerGrid.Children.Count == 2 && headerGrid.Children.Contains(gpu),
+            "L’en-tête ne doit plus intégrer de commandes de fenêtre personnalisées");
+        Window dialog = CreateDialog("SixLauncher", out _);
+        Require(dialog.WindowDecorations == WindowDecorations.Full && !dialog.ExtendClientAreaToDecorationsHint &&
+            !dialog.CanMinimize && !dialog.CanMaximize && !dialog.CanResize,
+            "Les dialogues doivent utiliser les décorations natives sans commandes de redimensionnement");
+        dialog.Close();
         var resourceErrors = Localization.ValidateResources();
         Require(resourceErrors.Count == 0, "Catalogues de langue incomplets : " + string.Join("; ", resourceErrors));
         Require(Localization.ResolveCode("unknown-language") == "en", "Langue inconnue non ramenée à l’anglais");
@@ -85,8 +93,16 @@ internal sealed partial class Launcher
             var initial = catalog.Get(engine, "");
             bool vodka = EngineCatalog.IsVodka(engine);
             bool scl = EngineCatalog.IsScl(engine);
-            AddFile(initial.Root, vodka ? "vodka.exe" : scl ? "bin/scl.exe" : "bin/larp.exe");
-            if (!vodka)
+            bool lmb = EngineCatalog.IsLarpMoreBetter(engine);
+            AddFile(initial.Root, vodka ? initial.VodkaExecutable : scl ? "bin/scl.exe" : "bin/larp.exe");
+            if (lmb)
+            {
+                AddFile(initial.Root, "larp-launcher.exe");
+                AddFile(initial.Root, "bin/shader-replace/MANIFEST.json");
+                File.WriteAllText(Path.Combine(initial.Root, "bin", "version.json"), "{\"version\":\"0.8.1\"}");
+                Require(initial.Version() == "0.8.1", "Version native incorrecte");
+            }
+            if (!vodka && !lmb)
             {
                 foreach (var path in new[] { "series-s.cmd", "series-x.cmd", "launcher.cmd", "configure.cmd", "bin/launch.ps1" })
                     AddFile(initial.Root, path);
@@ -102,15 +118,35 @@ internal sealed partial class Launcher
             if (vodka)
             {
                 Require(!initial.SupportsVodka08, "Unknown versions must keep legacy settings.");
-                File.WriteAllText(Path.Combine(initial.Root, "CHANGELOG.md"), engine == 2 ? "## 0.8.1" : "## 1.4.1");
+                File.WriteAllText(Path.Combine(initial.Root, "CHANGELOG.md"), engine == 2 ? "## 0.8.1" : engine == 6 ? "## 1.1.2" : "## 1.4.1");
                 var filter = initial.NativeGraphicsForVersion().Single(option => option.Key == "upscaler_sharpener");
-                Require(filter.Choices.Any(choice => choice.Key == "nis") == (engine == 2), "NIS must be limited to classic Vodka 0.8+.");
+                Require(filter.Choices.Any(choice => choice.Key == "nis") == (engine == 2 || engine == 6), "NIS must be limited to classic Vodka 0.8+.");
                 if (engine == 2)
                 {
-                    initial.Save(fixture, new Dictionary<string, string> { ["resolution"] = "5120x2160", ["upscaler_sharpener"] = "nis" });
-                    var values = initial.Read().Values;
-                    Require(values["resolution"] == "5120x2160" && values["upscaler_sharpener"] == "nis",
-                        "Vodka must reload the native ultrawide resolution and NIS filter.");
+                    Require(initial.SupportsVodka08 && !initial.SupportsVodka09,
+                        "La version stable 0.8.1 doit rester antérieure au schéma 0.9.");
+                    Require(initial.VodkaResolution().Choices.Length == 15 &&
+                        initial.VodkaResolution().Choices.Any(choice => choice.Key == "5120x2160"),
+                        "La version stable 0.8.1 doit conserver sa résolution ultralarge existante.");
+                    Require(!initial.NativeGraphicsForVersion().Any(option => option.Key == "frame_pacing") &&
+                        !initial.NativeGraphicsForVersion().Any(option => option.Key == "color_filter") &&
+                        initial.NativeGraphicsForVersion().Any(option => option.Key == "panel_position"),
+                        "Les réglages 0.8 et 0.9 doivent être filtrés pour la version stable 0.8.1.");
+                }
+                else if (engine == 6)
+                {
+                    Require(initial.SupportsVodka09 && EngineCatalog.VersionOf(initial) == "1.1.2", "La version Continued doit utiliser le catalogue moderne.");
+                    var preferences = initial.Read();
+                    preferences.GameDirectory = fixture;
+                    var launch = initial.VodkaStartInfo(preferences);
+                    Require(Path.GetFileName(launch.FileName) == "vodka-continued.exe" && launch.EnvironmentVariables["LARP_DATA_DIR"] == Path.Combine(initial.Root, "data"), "Le lancement Continued doit utiliser son exécutable et ses données isolées.");
+                }
+                else
+                {
+                    Require(!initial.SupportsVodka08 && !initial.SupportsVodka09 &&
+                        initial.VodkaResolution().Choices.Length == 14 &&
+                        !initial.NativeGraphicsForVersion().Any(option => option.Key == "panel_position" || option.Key == "frame_pacing"),
+                        "Vodka RDNA 1.4.1 doit conserver son propre catalogue.");
                 }
             }
             Choose(engine);
@@ -129,14 +165,19 @@ internal sealed partial class Launcher
                 VerifyLayout(390, 620, true);
                 VerifyLayout(340, 480, true);
                 VerifyLayout(1320, 743, false);
-                if (pageIndex == SettingsPage || pageIndex == BackupsPage) VerifyTabs();
+                if (lmb && pageIndex == SettingsPage)
+                    Require(!OperatingSystem.IsWindows() || actions.Children.OfType<Button>().Any(button => Avalonia.Automation.AutomationProperties.GetName(button) == Localization.T("action.engineTool")),
+                        "Les réglages doivent ouvrir l’outil natif de LarpMoreBetter.");
+                else if (pageIndex == SettingsPage || pageIndex == BackupsPage) VerifyTabs();
             }
             ApplyProfile();
-            Require(File.Exists(Path.Combine(initial.Root, "game-dir.txt")), "Réglages non appliqués");
+            Require(File.Exists(Path.Combine(initial.Root, "game-dir.txt")) == !lmb,
+                "Écriture du profil incorrecte pour " + EngineCatalog.Names[engine]);
             var backup = store.Snapshot(profile);
             Require(store.Restore(backup).Engine == engine, "Sauvegarde incompatible");
         }
 
+        Choose(4); // Exercise the full settings tabs for each language.
         string activeProfile = profile.Name;
         int activeEngine = Engine;
         VerifySaveManagement();
@@ -201,6 +242,35 @@ internal sealed partial class Launcher
         Require(reloaded.State.Engine == 3 && reloaded.State.Builds[EngineCatalog.Names[3]] == id,
             "État non réutilisable après relecture");
         Require(reloaded.State.Language == "ar", "Langue non mémorisée après relecture");
+        var lmbSource = Path.Combine(Path.GetDirectoryName(store.Root), "lmb archive fixture");
+        Directory.CreateDirectory(Path.Combine(lmbSource, "bin"));
+        AddFile(lmbSource, "bin/D3D12/D3D12Core.dll");
+        File.WriteAllText(Path.Combine(lmbSource, "larp-launcher.exe"), "Fixture");
+        File.WriteAllText(Path.Combine(lmbSource, "bin", "larp.exe"), "Fixture");
+        File.WriteAllText(Path.Combine(lmbSource, "bin", "version.json"), "{\"version\":\"0.8.1\"}");
+        AddFile(lmbSource, "bin/shader-replace/MANIFEST.json");
+        var lmbZip = Path.Combine(Path.GetDirectoryName(store.Root), "lmb.zip");
+        ZipFile.CreateFromDirectory(lmbSource, lmbZip, CompressionLevel.Fastest, true);
+        string lmbId = catalog.Install(5, lmbZip);
+        Require(catalog.Get(5, lmbId).Version() == "0.8.1" && File.Exists(Path.Combine(catalog.Get(5, lmbId).Root, "larp-launcher.exe")),
+            "Import ZIP LarpMoreBetter ou lecture de version incorrecte");
+        var imported = catalog.Get(5, lmbId);
+        Require(imported.LarpMoreBetterStartInfo(true).Arguments == "", "Le premier lancement doit ouvrir la configuration native.");
+        AddFile(imported.Root, "lmb.toml");
+        Require(imported.LarpMoreBetterStartInfo(true).Arguments == "--play" &&
+            imported.LarpMoreBetterStartInfo(false).Arguments == "", "Seul Jouer doit démarrer le moteur configuré.");
+        var continuedZip = Path.Combine(Path.GetDirectoryName(store.Root), "vodka-continued.zip");
+        ZipFile.CreateFromDirectory(catalog.Get(6, "").Root, continuedZip, CompressionLevel.Fastest, true);
+        string continuedId = catalog.Install(6, continuedZip);
+        var continued = catalog.Get(6, continuedId);
+        Require(continued.IsVodkaContinued && EngineCatalog.VersionOf(continued) == "1.1.2" &&
+            EngineCatalog.Inspect(6, continued, fixture, false).All(check => check.Ok),
+            "L’import ZIP Continued doit préserver sa version et ses dépendances.");
+        bool rejected = false;
+        try { catalog.Install(2, continuedZip); }
+        catch (InvalidDataException) { rejected = true; }
+        Require(rejected, "Une archive Continued ne doit pas être importée comme Vodka classique.");
+        VerifyVodka090Support(fixture);
     }
 
     private void VerifyLayout(int width, int height, bool compact)
@@ -249,6 +319,156 @@ internal sealed partial class Launcher
         Require(rowScroll.Bounds.Height >= 32 && play.Bounds.Width > 0,
             "Contenu masqué à " + width + " × " + height + " sur " + PageName(page) +
             " (liste : " + rowScroll.Bounds.Height + ")");
+    }
+
+    private void VerifyVodka090Support(string fixture)
+    {
+        string root = Path.Combine(Path.GetDirectoryName(store.Root), "vodka-090-check");
+        Directory.CreateDirectory(root);
+        LarpPackage Create(string relative, string changelog, string executable = null)
+        {
+            string path = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(path);
+            File.WriteAllText(Path.Combine(path, "CHANGELOG.md"), changelog);
+            if (executable != null) File.WriteAllText(Path.Combine(path, "vodka.exe"), executable);
+            return new LarpPackage(path, true);
+        }
+        bool HasSetting(LarpPackage package, string key)
+        {
+            return package.VodkaGameForVersion().Concat(package.NativeGraphicsForVersion())
+                .Any(option => option.Key == key);
+        }
+
+        LarpPackage legacy = Create("legacy", "# Changelog\n\n## 0.7.7 - fixture\n");
+        LarpPackage stable = Create("stable-081", "# Changelog\n\n## 0.8.1 - fixture\n");
+        LarpPackage rdna = Create(Path.Combine("rdna", "vodka-rdna"), "# Changelog\n\n## 1.4.1 - fixture\n");
+        LarpPackage rc = Create("rc4", "# Changelog\n\n## 0.9.0 - fixture\n",
+            "fixture 0.9.0-rc.4VODKA-CPU:x86-64-v3;vodka build");
+        LarpPackage stable090 = Create("stable-090", "# Changelog\n\n## 0.9.0 - fixture\n");
+        LarpPackage changelogRc = Create("changelog-rc4", "# Changelog\n\n## [v0.9.0-rc.4] - fixture\n");
+
+        Require(EngineCatalog.VersionOf(legacy) == "0.7.7" && !legacy.SupportsVodka08 && !legacy.SupportsVodka09 &&
+            !HasSetting(legacy, "panel_position") && !HasSetting(legacy, "frame_pacing"),
+            "La version Vodka 0.7.7 doit conserver son ancien catalogue.");
+        Require(EngineCatalog.VersionOf(stable) == "0.8.1" && stable.SupportsVodka08 && !stable.SupportsVodka09 &&
+            HasSetting(stable, "panel_position") && HasSetting(stable, "menu_scale") && HasSetting(stable, "overlay_opacity") &&
+            !HasSetting(stable, "panel_key") && !HasSetting(stable, "frame_pacing") && !HasSetting(stable, "color_filter") &&
+            !HasSetting(stable, "neural_rendering_passes"),
+            "La version stable 0.8.1 ne doit recevoir que les réglages compatibles 0.8.");
+        Require(stable.VodkaResolution().Choices.Length == 15 &&
+            stable.VodkaResolution().Choices.Any(choice => choice.Key == "5120x2160"),
+            "La version stable 0.8.1 doit conserver ses résolutions existantes.");
+        Require(EngineCatalog.VersionOf(rdna) == "1.4.1" && !rdna.SupportsVodka08 && !rdna.SupportsVodka09 &&
+            rdna.VodkaResolution().Choices.Length == 14 && !HasSetting(rdna, "panel_position") && !HasSetting(rdna, "frame_pacing") &&
+            !rdna.NativeGraphicsForVersion().Single(option => option.Key == "upscaler_sharpener").Choices.Any(choice => choice.Key == "nis"),
+            "Vodka RDNA 1.4.1 doit rester isolé du catalogue 0.8 et 0.9.");
+        Require(EngineCatalog.VersionOf(rc) == "0.9.0-rc.4" && rc.SupportsVodka08 && rc.SupportsVodka09,
+            "La version exacte 0.9.0-rc.4 doit être lue sans suffixe inventé ni tronqué.");
+        Require(EngineCatalog.VersionOf(changelogRc) == "0.9.0-rc.4",
+            "Un changelog de préversion doit conserver son suffixe exact.");
+        Require(EngineCatalog.VersionOf(stable090) == "0.9.0" && stable090.SupportsVodka09,
+            "La future version stable 0.9.0 doit partager le schéma 0.9.");
+        Require(rc.VodkaResolution().Choices.Length == 25 &&
+            new[] { "1280x800", "5120x2160", "3840x1080", "2880x1920", "1600x900", "1280x960" }
+                .All(value => rc.VodkaResolution().Choices.Any(choice => choice.Key == value)),
+            "La version 0.9 doit proposer les vingt-quatre résolutions officielles.");
+
+        string[] requiredSettings = { "frame_pacing", "color_filter", "panel_key", "panel_position", "menu_scale",
+            "overlay_opacity", "neural_rendering_passes", "neural_rendering_style", "neural_rendering_strength",
+            "neural_rendering_detail", "neural_rendering_local_tone", "neural_rendering_skin_detail",
+            "neural_rendering_auto_mask", "neural_rendering_preset" };
+        Require(requiredSettings.All(key => HasSetting(rc, key)) && requiredSettings.All(key => HasSetting(stable090, key)),
+            "Les réglages pertinents de Vodka 0.9 doivent être exposés sur rc.4 et stable.");
+        Setting framePacing = rc.NativeGraphicsForVersion().Single(option => option.Key == "frame_pacing");
+        Require(framePacing.NativeFile == @"data\7952987A\settings.ini" && framePacing.NativeKey == "frame_pacing" &&
+            framePacing.Choices.Any(choice => choice.Key == "off") && framePacing.Choices.Any(choice => choice.Key == "on"),
+            "frame_pacing doit cibler settings.ini avec les choix off et on.");
+
+        AddFile(rc.Root, "D3D12/D3D12Core.dll");
+        AddFile(rc.Root, "shader-replace/fixture.dxil");
+        rc.Save(fixture, new Dictionary<string, string>
+        {
+            ["resolution"] = "5120x2160", ["rate"] = "120", ["frame_pacing"] = "off", ["color_filter"] = "75%",
+            ["panel_key"] = "f12", ["panel_position"] = "bottom-right", ["menu_scale"] = "110%",
+            ["overlay_opacity"] = "65%", ["panel_scale"] = "150%", ["rain_fix"] = "off", ["first_person_fov"] = "71",
+            ["frame_warp_reach"] = "1.9", ["draw_scale"] = "100%", ["crowd_density"] = "150%",
+            ["left_stick_sensitivity"] = "100%", ["neural_rendering"] = "on", ["neural_rendering_passes"] = "2x",
+            ["neural_rendering_style"] = "cinematic", ["neural_rendering_strength"] = "60%",
+            ["neural_rendering_detail"] = "50%", ["neural_rendering_local_tone"] = "25%",
+            ["neural_rendering_skin_detail"] = "75%", ["neural_rendering_auto_mask"] = "off",
+            ["neural_rendering_preset"] = "B"
+        });
+        string settingsPath = Path.Combine(rc.Root, @"data\7952987A\settings.ini");
+        string settingsText = File.ReadAllText(settingsPath);
+        Require(settingsText.Contains("[picture]") &&
+            settingsText.IndexOf("[picture]", StringComparison.Ordinal) < settingsText.IndexOf("frame_pacing = off", StringComparison.Ordinal),
+            "Les réglages natifs Vodka doivent être écrits sous la section [picture].");
+        Dictionary<string, string> loaded = rc.Read().Values;
+        var expected = new Dictionary<string, string>
+        {
+            ["resolution"] = "5120x2160", ["rate"] = "120", ["frame_pacing"] = "off", ["color_filter"] = "75%",
+            ["panel_key"] = "f12", ["panel_position"] = "bottom-right", ["menu_scale"] = "110%",
+            ["overlay_opacity"] = "65%", ["panel_scale"] = "150%", ["rain_fix"] = "off", ["first_person_fov"] = "71",
+            ["frame_warp_reach"] = "1.9", ["draw_scale"] = "100%", ["crowd_density"] = "150%",
+            ["left_stick_sensitivity"] = "100%", ["neural_rendering_passes"] = "2x",
+            ["neural_rendering_style"] = "cinematic", ["neural_rendering_strength"] = "60%",
+            ["neural_rendering_detail"] = "50%", ["neural_rendering_local_tone"] = "25%",
+            ["neural_rendering_skin_detail"] = "75%", ["neural_rendering_auto_mask"] = "off",
+            ["neural_rendering_preset"] = "B"
+        };
+        foreach (var pair in expected)
+            Require(loaded.TryGetValue(pair.Key, out string actual) && actual == pair.Value,
+                "Réglage Vodka 0.9 non relu : " + pair.Key + " = " + (actual ?? "absent"));
+
+        string badId = "20261221-090000-deadbeef";
+        string goodId = "20261221-080000-c0de0000";
+        string badRoot = Path.Combine(store.Root, "versions", "vodka", badId, "vodka");
+        string goodRoot = Path.Combine(store.Root, "versions", "vodka", goodId, "vodka");
+        Directory.CreateDirectory(Path.Combine(store.Root, "versions", "vodka", badId));
+        Directory.CreateDirectory(Path.Combine(store.Root, "versions", "vodka", goodId));
+        File.WriteAllText(Path.Combine(store.Root, "versions", "vodka", badId, "installed.txt"), "fixture");
+        File.WriteAllText(Path.Combine(store.Root, "versions", "vodka", goodId, "installed.txt"), "fixture");
+        AddFile(badRoot, "D3D12/D3D12Core.dll");
+        string[] runtimeFiles = { "D3D12/D3D12Core.dll", "SDL3.dll", "fsr/amd_fidelityfx_loader_dx12.dll",
+            "fsr/amd_fidelityfx_upscaler_dx12.dll", "fsr/amd_fidelityfx_framegeneration_dx12.dll" };
+        var verified = new Dictionary<string, string>();
+        var manifest = new List<string>();
+        for (int i = 0; i < runtimeFiles.Length; i++)
+        {
+            string content = "verified-runtime-" + i;
+            string path = Path.Combine(goodRoot, runtimeFiles[i].Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, content);
+            verified[runtimeFiles[i]] = content;
+            string digest;
+            using (var sha = SHA256.Create())
+            using (var stream = File.OpenRead(path))
+                digest = Convert.ToHexString(sha.ComputeHash(stream));
+            manifest.Add("New-RuntimeFile '" + Path.GetFileName(path) + "' '" + digest + "'");
+        }
+
+        string importSource = Path.Combine(root, "import-src");
+        AddFile(importSource, "scripts/get-runtimes.ps1");
+        File.WriteAllText(Path.Combine(importSource, "scripts", "get-runtimes.ps1"),
+            "function New-RuntimeFile { param($Name,$Sha256) }\r\n" + String.Join("\r\n", manifest) + "\r\n");
+        AddFile(importSource, "shader-replace/fixture.dxil");
+        File.WriteAllText(Path.Combine(importSource, "CHANGELOG.md"), "# Changelog\n\n## 0.9.0 - fixture\n");
+        File.WriteAllText(Path.Combine(importSource, "vodka.exe"), "fixture 0.9.0-rc.4VODKA-CPU:x86-64-v3;vodka build");
+        string archive = Path.Combine(root, "vodka-090-import.zip");
+        if (File.Exists(archive)) File.Delete(archive);
+        ZipFile.CreateFromDirectory(importSource, archive);
+        string installedId = catalog.Install(2, archive);
+        LarpPackage installed = catalog.Get(2, installedId);
+        Require(EngineCatalog.VersionOf(installed) == "0.9.0-rc.4",
+            "L’import du paquet 0.9.0-rc.4 doit afficher la version exacte.");
+        foreach (var pair in verified)
+        {
+            string copied = Path.Combine(installed.Root, pair.Key.Replace('/', Path.DirectorySeparatorChar));
+            Require(File.Exists(copied) && File.ReadAllText(copied) == pair.Value,
+                "DLL vérifiée non récupérée depuis l’import Vodka validé : " + pair.Key);
+        }
+        Require(EngineCatalog.Inspect(2, installed, fixture, false).All(check => check.Ok),
+            "Le paquet 0.9.0-rc.4 importé avec runtimes vérifiés doit être valide.");
     }
 
     private void VerifySaveManagement()

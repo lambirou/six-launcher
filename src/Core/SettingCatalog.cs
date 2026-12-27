@@ -62,7 +62,7 @@ namespace SixLauncher
                 var vodkaGraphics = LarpPackage.VodkaGraphics.Where(item => item.Key != "resolution")
                     .Concat(new[] { package.VodkaResolution() })
                     .Concat(package.NativeGraphicsForVersion()).Concat(LarpPackage.VodkaUltrawide).ToArray();
-                result.Add(new SettingSection("section.graphics", LarpPackage.VodkaGame.Concat(vodkaGraphics).Concat(LarpPackage.VodkaLauncher).ToArray()));
+                result.Add(new SettingSection("section.graphics", package.VodkaGameForVersion().Concat(vodkaGraphics).Concat(LarpPackage.VodkaLauncher).ToArray()));
                 result.Add(new SettingSection("section.controls", LarpPackage.VodkaControls.Concat(LarpPackage.VodkaBindings).ToArray()));
                 result.Add(new SettingSection("section.fixes", package.VodkaFixes));
                 result.Add(new SettingSection("section.advanced", LarpPackage.VodkaAdvanced));
@@ -163,8 +163,8 @@ namespace SixLauncher
         public static bool IsAvailable(Setting setting, int engine, LarpPackage package)
         {
             if (engine == 3 && RdnaUnsupported.Contains(setting.Key)) return false;
-            if (engine == 2 && setting.Key == "anti_lag") return false;
-            if (engine == 2 && ClassicUnsupported.Contains(setting.Key)) return false;
+            if ((engine == 2 || engine == 6) && setting.Key == "anti_lag") return false;
+            if ((engine == 2 || engine == 6) && ClassicUnsupported.Contains(setting.Key)) return false;
             if (!EngineCatalog.IsLarpAmdOrScl(engine) || package == null || package.IsVodka) return true;
             return !((setting.Key == "prompts" || setting.Key == "bindings_only") && package.Version() == "4.5.1");
         }
@@ -172,9 +172,9 @@ namespace SixLauncher
         public static string UnavailableReason(Setting setting, int engine, LarpPackage package)
         {
             if (setting.Key == "prompts") return Localization.T("setting.prompts.unavailableLegacy");
-            if ((engine == 3 && RdnaUnsupported.Contains(setting.Key)) || (engine == 2 && setting.Key == "anti_lag"))
+            if ((engine == 3 && RdnaUnsupported.Contains(setting.Key)) || ((engine == 2 || engine == 6) && setting.Key == "anti_lag"))
                 return Localization.T("setting.unavailableVariant");
-            if (engine == 2 && ClassicUnsupported.Contains(setting.Key)) return Localization.T("setting.unavailableVariant");
+            if ((engine == 2 || engine == 6) && ClassicUnsupported.Contains(setting.Key)) return Localization.T("setting.unavailableVariant");
             return Localization.T("setting.unavailableLegacy");
         }
 

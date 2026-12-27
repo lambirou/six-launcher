@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 
 namespace SixLauncher
 {
@@ -66,16 +67,20 @@ namespace SixLauncher
 
         public LarpPackage(string root) : this(root, false) { }
 
-        public LarpPackage(string root, bool vodka)
+        public LarpPackage(string root, bool vodka) : this(root, vodka, false) { }
+
+        public LarpPackage(string root, bool vodka, bool larpMoreBetter)
         {
             IsVodka = vodka;
+            IsLarpMoreBetter = larpMoreBetter;
             Root = Path.GetFullPath(root);
             IsLarpCity = Version().StartsWith("v", StringComparison.Ordinal);
         }
 
         public bool IsLarpCity { get; private set; }
+        public bool IsLarpMoreBetter { get; private set; }
         private string OriginalScript { get { return IsLarpCity ? "configure.cmd" : "launcher.cmd"; } }
-        public bool HasOriginalScript { get { return File.Exists(At(OriginalScript)); } }
+        public bool HasOriginalScript { get { return IsLarpMoreBetter ? File.Exists(At("larp-launcher.exe")) : File.Exists(At(OriginalScript)); } }
 
         public string Root { get; private set; }
         public string PlayLog { get { return At(@"logs\play.log"); } }
@@ -117,6 +122,7 @@ namespace SixLauncher
         }
         public string Version()
         {
+            if (IsLarpMoreBetter) return LarpMoreBetterVersion();
             if (IsVodka) return IsRdna ? "Vodka RDNA" : "Vodka";
             string build = ConfigFile.Read(At("BUILD.txt")).Text;
             if (build.StartsWith("LarpCity ", StringComparison.OrdinalIgnoreCase))
@@ -124,6 +130,18 @@ namespace SixLauncher
             Match sclRelease = Regex.Match(build, @"\ASCL\s+(?<release>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)(?:\s|,|$)", RegexOptions.IgnoreCase);
             if (sclRelease.Success) return sclRelease.Groups["release"].Value;
             return Regex.Match(build, @"\bamd-(?<release>\d+(?:\.\d+)+)").Groups["release"].Value;
+        }
+
+        private string LarpMoreBetterVersion()
+        {
+            try
+            {
+                string path = At(Path.Combine("bin", "version.json"));
+                if (!File.Exists(path)) return "";
+                using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(path)))
+                    return document.RootElement.TryGetProperty("version", out JsonElement version) ? version.GetString() ?? "" : "";
+            }
+            catch { return ""; }
         }
 
         public bool UsesNewDefaults()
@@ -139,6 +157,7 @@ namespace SixLauncher
 
         public IList<string> MissingFiles()
         {
+            if (IsLarpMoreBetter) return File.Exists(At("larp-launcher.exe")) && File.Exists(At(@"bin\larp.exe")) ? new List<string>() : new List<string> { "larp-launcher.exe / bin/larp.exe" };
             if (IsVodka) return VodkaMissing();
             var missing = RequiredFiles.Where(file => !File.Exists(At(file))).ToList();
             if (IsLarpCity ? !File.Exists(At(@"bin\larp.exe")) : !File.Exists(At(@"bin\scl.exe")) && !File.Exists(At(@"bin\larp.exe")))
@@ -159,13 +178,14 @@ namespace SixLauncher
 
         public bool IsRunning()
         {
-            var processes = Process.GetProcessesByName("larp").Concat(Process.GetProcessesByName("vodka")).Concat(Process.GetProcessesByName("scl")).ToArray();
+            var processes = Process.GetProcessesByName("larp").Concat(Process.GetProcessesByName("vodka")).Concat(Process.GetProcessesByName("vodka-continued")).Concat(Process.GetProcessesByName("scl")).ToArray();
             foreach (var process in processes) process.Dispose();
             return processes.Length > 0;
         }
 
         public LaunchPreferences Read()
         {
+            if (IsLarpMoreBetter) return new LaunchPreferences();
             if (IsVodka) return ReadVodka();
             var picture = ConfigFile.Read(At(SettingsPath));
             var options = ConfigFile.Read(At("options.ini"));
@@ -364,6 +384,7 @@ namespace SixLauncher
         public Process StartProfile(string profile)
         {
             LaunchAvailability.RequireWindows();
+            if (IsLarpMoreBetter) return Process.Start(LarpMoreBetterStartInfo(true));
             if (IsVodka)
             {
                 var info = VodkaStartInfo(ReadVodka());
@@ -375,7 +396,24 @@ namespace SixLauncher
             return Start(profile == "s" ? "series-s.cmd" : "series-x.cmd");
         }
 
-        public Process StartOriginal() { LaunchAvailability.RequireWindows(); return Start(OriginalScript); }
+        internal ProcessStartInfo LarpMoreBetterStartInfo(bool play)
+        {
+            string executable = At("larp-launcher.exe");
+            bool configured = File.Exists(At("lmb.toml"));
+            return new ProcessStartInfo
+            {
+                FileName = executable,
+                Arguments = play && configured ? "--play" : "",
+                WorkingDirectory = Root,
+                UseShellExecute = true
+            };
+        }
+
+        public Process StartOriginal()
+        {
+            LaunchAvailability.RequireWindows();
+            return IsLarpMoreBetter ? Process.Start(LarpMoreBetterStartInfo(false)) : Start(OriginalScript);
+        }
 
         private Process Start(string script)
         {

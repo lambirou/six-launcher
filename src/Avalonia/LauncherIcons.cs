@@ -12,10 +12,6 @@ internal sealed partial class Launcher
     private const string ChevronDownIcon = "M6 9L12 15 18 9";
     private const string ChevronLeftIcon = "M15 5L8 12 15 19";
     private const string ChevronRightIcon = "M9 5L16 12 9 19";
-    private const string MinimizeIcon = "M6 12H18";
-    private const string MaximizeIcon = "M6 6H18V18H6Z";
-    private const string RestoreIcon = "M5 9H15V19H5Z M9 9V5H19V15H15";
-    private const string CloseIcon = "M6 6L18 18M18 6L6 18";
     private const string PenIcon = "M4 16L16 4 20 8 8 20 3 21Z M13 7L17 11";
     private const string PlusIcon = "M4 12H20M12 4V20";
     private const string CheckIcon = "M4 12L10 18 21 6";

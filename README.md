@@ -13,16 +13,21 @@
 
 | Platform | Download | Size | Verify | Open |
 | :--- | :--- | ---: | :--- | :--- |
-| Windows x64 | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-win-x64.zip)** | 44.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-win-x64.zip.sha256) | `six-launcher.exe` |
-| macOS Apple Silicon | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-osx-arm64.zip)** | 43.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-osx-arm64.zip.sha256) | `SixLauncher.app` |
-| macOS Intel | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-osx-x64.zip)** | 45.1 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-osx-x64.zip.sha256) | `SixLauncher.app` |
-| Linux x64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-linux-x64.tar.gz)** | 42.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-linux-x64.tar.gz.sha256) | `SixLauncher` |
-| Linux ARM64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-linux-arm64.tar.gz)** | 40.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.5/SixLauncher-v3.0.5-linux-arm64.tar.gz.sha256) | `SixLauncher` |
+| Windows x64 | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-win-x64.zip)** | 44.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-win-x64.zip.sha256) | `six-launcher.exe` |
+| macOS Apple Silicon | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-osx-arm64.zip)** | 43.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-osx-arm64.zip.sha256) | `SixLauncher.app` |
+| macOS Intel | **[Download ZIP](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-osx-x64.zip)** | 45.1 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-osx-x64.zip.sha256) | `SixLauncher.app` |
+| Linux x64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-linux-x64.tar.gz)** | 42.3 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-linux-x64.tar.gz.sha256) | `SixLauncher` |
+| Linux ARM64 | **[Download tar.gz](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-linux-arm64.tar.gz)** | 40.2 MiB | [SHA-256](https://github.com/lambirou/six-launcher/releases/download/v3.0.6/SixLauncher-v3.0.6-linux-arm64.tar.gz.sha256) | `SixLauncher` |
 
-[Release notes](https://github.com/lambirou/six-launcher/releases/tag/v3.0.5) · [All releases](https://github.com/lambirou/six-launcher/releases)
+[Release notes](https://github.com/lambirou/six-launcher/releases/tag/v3.0.6) · [All releases](https://github.com/lambirou/six-launcher/releases)
 
 > [!NOTE]
 > **Using SCL?** Version 3.0.5 supports SCL as a fifth engine alongside LARP AMD, LarpCity AMD, Vodka and Vodka RDNA. Download the complete ZIP from the [SCL v1.0.0-beta release](https://github.com/lambirou/scl/releases/tag/v1.0.0-beta), then in SixLauncher choose **Engines > SCL > Import a ZIP**.
+
+> [!NOTE]
+> **From a source build on Windows?** The current build adds LarpMoreBetter v0.8.1 as a sixth engine. Download the [complete v0.8.1 ZIP](https://github.com/larp-more-better/larp-more-better/releases/tag/v0.8.1), since the drop-in package alone is not supported, and extract it to `apps/larp-more-better`. The first **Play** opens `larp-launcher.exe` so you can configure the game folder. Later launches use `--play` when `lmb.toml` exists. Settings stay in the native tool.
+
+The source build also supports [Vodka Continued](https://codefloe.com/ClemEsBot1/vodka-continued) as a separate engine. Import its complete Windows ZIP under **Engines > Vodka Continued**, or extract it to `apps/vodka-continued`. SixLauncher uses its own isolated settings and save folder; existing Vodka saves are not copied automatically. The Windows executable is required; the Linux tarball is not supported by the ZIP importer.
 
 Linux requires an X11 or XWayland desktop session. The macOS preview is a development build that has not been notarized, so Gatekeeper may block it on first launch.
 
@@ -86,8 +91,10 @@ The shared catalogue is built from the files supplied with the selected build an
 | :--- | :--- | :--- |
 | LARP AMD | `launcher-options.json` rows, `settings.ini`, `options.ini` and `launcher.ini` | `controls.ini` actions and free-text bindings with legacy `bindings.ini` retained for older builds |
 | LarpCity AMD | All `settings.ini` keys grouped by native section, plus `options.ini`, `menu_style.ini`, `controls.ini` and prompts in `user.env` | Documented actions, sensitivity, invert-Y, driving and aircraft controls as editable text or choices |
-| Vodka 0.7.7 | `data/7952987A/settings.ini`, `bindings.ini`, `ultrawide/uw-options.ini` and launch variables stored in `six-launcher.ini` | Full binding catalogue, keyboard and controller prompts, scaling, frame generation, latency and advanced title keys |
+| Vodka 0.7.7, 0.8.1, 0.9.0-rc.4 | `data/7952987A/settings.ini`, `bindings.ini`, `ultrawide/uw-options.ini` and launch variables stored in `six-launcher.ini` | Full binding catalogue, keyboard and controller prompts, scaling, frame generation, latency and advanced title keys. The 0.9 build adds frame pacing, a color filter, a performance panel key, experimental neural rendering controls and extra resolution choices |
 | Vodka RDNA 1.4.1 | The same native files under the package data root, with variant-only fields for latency, pipeline workers, overlay language, diagnostic mode and script hooks | Variant controls appear only on the matching build family |
+
+Version detection preserves exact suffixes such as `-rc.4`. For a first import from the official Windows ZIP, which ships without `D3D12Core.dll`, extract the verified build into `apps/vodka` and run the official launcher once to prepare its dependencies. Later updates can be imported as ZIP archives from SixLauncher. On import, missing runtime DLLs are reused from an installed build of the same engine family when their SHA-256 hash matches the target runtime manifest. Import was verified in isolation with 0.8.1, 0.9.0-rc.3 and 0.9.0-rc.4. The build and smoke test pass.
 
 SixLauncher sets `LARP_DATA_DIR` to the selected Vodka package data folder so settings, saves and caches stay isolated between installations. Native presentation fields that cannot be mapped safely to the engine remain owned by that engine and are left untouched.
 
@@ -139,7 +146,7 @@ Base engines live in `apps/`. Profiles, imported builds, backups, save archives,
 Release builds produce one compressed, self-contained executable per platform. The portable archive also includes both licenses, the default selector and the empty `apps/` and `data/` folders. The Windows x64 script builds, smoke-tests and packages the launcher with the .NET 10 SDK and Python 3.12.
 
 ```powershell
-./package-windows.ps1 -Version v3.0.5
+./package-windows.ps1 -Version v3.0.6
 ```
 
 For a standalone build, run `./build.ps1` for Windows x64 by default or use `-DebugBuild` during development. To package another target, set the runtime and version in PowerShell and pass them to the packaging script.

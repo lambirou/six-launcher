@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace SixLauncher
@@ -17,14 +20,15 @@ namespace SixLauncher
 
     internal sealed class EngineCatalog
     {
-        public static readonly string[] Names = { "LARP AMD", "LarpCity", "Vodka", "Vodka RDNA", "SCL" };
+        public static readonly string[] Names = { "LARP AMD", "LarpCity", "Vodka", "Vodka RDNA", "SCL", "LarpMoreBetter", "Vodka Continued" };
         internal static readonly char[] InvalidPortableNameChars =
             Path.GetInvalidFileNameChars().Concat("<>:\"/\\|?*").Distinct().ToArray();
-        private readonly string[] folders = { "larp-amd", "larpcity-amd", "vodka", "vodka-rdna", "scl" };
+        private readonly string[] folders = { "larp-amd", "larpcity-amd", "vodka", "vodka-rdna", "scl", "larp-more-better", "vodka-continued" };
         public static bool IsLarpAmd(int engine) { return engine == 0; }
         public static bool IsLarpCity(int engine) { return engine == 1; }
-        public static bool IsVodka(int engine) { return engine == 2 || engine == 3; }
+        public static bool IsVodka(int engine) { return engine == 2 || engine == 3 || engine == 6; }
         public static bool IsScl(int engine) { return engine == 4; }
+        public static bool IsLarpMoreBetter(int engine) { return engine == 5; }
         public static bool IsLarpAmdOrScl(int engine) { return engine == 0 || engine == 4; }
         private readonly string apps, versions;
         private readonly SprintState state;
@@ -46,9 +50,9 @@ namespace SixLauncher
         private string Base(int i) { return Path.Combine(versions,folders[i]); }
         public LarpPackage Get(int i,string id)
         {
-            if (String.IsNullOrEmpty(id)) return new LarpPackage(Path.Combine(apps,folders[i]),IsVodka(i));
+            if (String.IsNullOrEmpty(id)) return new LarpPackage(Path.Combine(apps,folders[i]),IsVodka(i),IsLarpMoreBetter(i));
             if (!Regex.IsMatch(id,@"^[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$")) throw new InvalidDataException(Localization.T("error.invalidVersionId"));
-            return new LarpPackage(Path.Combine(Base(i),id,folders[i]),IsVodka(i));
+            return new LarpPackage(Path.Combine(Base(i),id,folders[i]),IsVodka(i),IsLarpMoreBetter(i));
         }
 
         public List<string> Installed(int i)
@@ -66,11 +70,122 @@ namespace SixLauncher
             string version=p.Version();
             if (p.IsVodka)
             {
-                string changelog=Path.Combine(p.Root,"CHANGELOG.md");
-                version=File.Exists(changelog) ? File.ReadLines(changelog).Take(30).Select(line=>
-                    Regex.Match(line,@"^##\s+\[?v?(\d+(\.\d+){1,3})").Groups[1].Value).FirstOrDefault(v=>v.Length>0) : null;
+                version=ReadVodkaVersion(p.Root, p.IsVodkaContinued);
             }
             return String.IsNullOrEmpty(version) ? Localization.T("version.unknown") : version;
+        }
+
+        private static readonly Regex ChangelogVersion = new Regex(
+            @"^##\s+\[?[vV]?(?<version>\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\]?",
+            RegexOptions.CultureInvariant);
+        private static readonly Regex ExecutableVersion = new Regex(
+            @"\A\s*[vV]?(?<version>\d+\.\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*\z",
+            RegexOptions.CultureInvariant);
+        private static readonly Regex EmbeddedVersionSuffix = new Regex(
+            @"(?<version>\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\z",
+            RegexOptions.CultureInvariant);
+        private static readonly byte[] EmbeddedMarker = Encoding.ASCII.GetBytes("VODKA-CPU:");
+        private static readonly ConcurrentDictionary<string, EmbeddedVersionCache> EmbeddedVersions =
+            new ConcurrentDictionary<string, EmbeddedVersionCache>(StringComparer.OrdinalIgnoreCase);
+
+        private sealed class EmbeddedVersionCache
+        {
+            public long Length;
+            public long ModifiedTicks;
+            public string Version;
+        }
+
+        private static string ReadVodkaVersion(string root, bool continued)
+        {
+            string launcher=Path.Combine(root,continued?"vodka-continued-launcher.exe":"vodka-launcher.exe");
+            string executable=Path.Combine(root,continued?"vodka-continued.exe":"vodka.exe");
+            string version=ReadFileVersion(launcher);
+            if (version == null) version=ReadEmbeddedVersion(executable);
+            if (version == null)
+            {
+                string changelog=Path.Combine(root,"CHANGELOG.md");
+                if (File.Exists(changelog))
+                    version=File.ReadLines(changelog).Take(30).Select(line=>
+                        ChangelogVersion.Match(line)).Where(match=>match.Success)
+                        .Select(match=>match.Groups["version"].Value).FirstOrDefault(value=>value.Length>0);
+            }
+            if (version == null) version=ReadFileVersion(executable);
+            return version;
+        }
+
+        private static string ReadFileVersion(string path)
+        {
+            try
+            {
+                if (!File.Exists(path) || new FileInfo(path).Length == 0) return null;
+                FileVersionInfo info=FileVersionInfo.GetVersionInfo(path);
+                string raw=info.ProductVersion;
+                if (String.IsNullOrWhiteSpace(raw)) raw=info.FileVersion;
+                Match match=ExecutableVersion.Match(raw ?? "");
+                return match.Success ? match.Groups["version"].Value : null;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException ||
+                error is ArgumentException || error is NotSupportedException || error is FormatException)
+            {
+                return null;
+            }
+        }
+
+        private static string ReadEmbeddedVersion(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists) return null;
+                string key = info.FullName;
+                long modified = info.LastWriteTimeUtc.Ticks;
+                EmbeddedVersionCache cached;
+                if (EmbeddedVersions.TryGetValue(key, out cached) && cached.Length == info.Length && cached.ModifiedTicks == modified)
+                    return cached.Version;
+                string version = FindEmbeddedVersion(path);
+                EmbeddedVersions[key] = new EmbeddedVersionCache { Length = info.Length, ModifiedTicks = modified, Version = version };
+                return version;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException ||
+                error is ArgumentException || error is NotSupportedException)
+            {
+                return null;
+            }
+        }
+
+        private static string FindEmbeddedVersion(string path)
+        {
+            try
+            {
+                const int chunkSize = 65536;
+                const int overlap = 96;
+                byte[] buffer = new byte[chunkSize + overlap];
+                int carry = 0;
+                using (var stream = File.OpenRead(path))
+                {
+                    while (true)
+                    {
+                        int read = stream.Read(buffer, carry, buffer.Length - carry);
+                        if (read == 0) break;
+                        int total = carry + read;
+                        int marker = buffer.AsSpan(0, total).IndexOf(EmbeddedMarker);
+                        if (marker > 0)
+                        {
+                            int start = Math.Max(0, marker - 96);
+                            string prefix = Encoding.ASCII.GetString(buffer, start, marker - start);
+                            Match match = EmbeddedVersionSuffix.Match(prefix);
+                            if (match.Success) return match.Groups["version"].Value;
+                        }
+                        carry = Math.Min(overlap, total);
+                        Array.Copy(buffer, total - carry, buffer, 0, carry);
+                    }
+                }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException ||
+                error is ArgumentException || error is NotSupportedException)
+            {
+            }
+            return null;
         }
 
         private static bool Present(string path)
@@ -83,15 +198,17 @@ namespace SixLauncher
             var list=new List<Check>();
             bool gameOk=LarpPackage.HasGame(game) && Present(Path.Combine(game,"game_scarlett_master.exe"));
             list.Add(new Check(Localization.T("check.gameFolder.title"),gameOk,gameOk ? game : Localization.T("check.gameFolder.missing")));
-            var exe=Path.Combine(p.Root,IsVodka(i)?"vodka.exe":Path.Combine("bin",IsScl(i)?"scl.exe":"larp.exe"));
-            bool family=IsVodka(i) ? File.Exists(Path.Combine(p.Root,Path.Combine("scripts","shader-pack.sha256")))==(i==3) : p.IsLarpCity==(i==1);
+            var exe=Path.Combine(p.Root,IsVodka(i)?p.VodkaExecutable:IsLarpMoreBetter(i)?"larp-launcher.exe":Path.Combine("bin",IsScl(i)?"scl.exe":"larp.exe"));
+            bool family=IsLarpMoreBetter(i) ? File.Exists(Path.Combine(p.Root,"larp-launcher.exe")) : IsVodka(i) ? File.Exists(Path.Combine(p.Root,Path.Combine("scripts","shader-pack.sha256")))==(i==3) : p.IsLarpCity==(i==1);
             list.Add(new Check(Localization.T("check.executable.title"),Present(exe)&&family,family?exe:Localization.T("check.executable.mismatch")));
             string bin=IsVodka(i)?p.Root:Path.Combine(p.Root,"bin");
-            var needs=new List<string>{Path.Combine("D3D12","D3D12Core.dll")};
+            var needs=new List<string>();
+            needs.Add(Path.Combine("D3D12","D3D12Core.dll"));
+            if(IsLarpMoreBetter(i)) needs.AddRange(new[]{"larp.exe","version.json"});
             if (fsr || i==3) needs.AddRange(new[]{Path.Combine("fsr","amd_fidelityfx_loader_dx12.dll"),Path.Combine("fsr","amd_fidelityfx_upscaler_dx12.dll")});
             var missing=needs.Where(n=>!Present(Path.Combine(bin,n))).ToList();
             missing.AddRange(p.MissingFiles().Where(n=>!n.Contains("shader-replace") && !n.EndsWith(".exe")));
-            if(!IsVodka(i))
+            if(!IsVodka(i)&&!IsLarpMoreBetter(i))
             {
                 foreach(var file in new[]{"series-s.cmd","series-x.cmd"})
                 {
@@ -104,6 +221,12 @@ namespace SixLauncher
             list.Add(new Check(Localization.T("check.dependencies.title"),missing.Count==0,missing.Count==0 ?
                 Localization.Format("check.dependencies.present",bin) : Localization.Format("check.dependencies.missing",String.Join(", ",missing.Distinct()))));
             var path=Path.Combine(bin,"shader-replace");
+            if (IsLarpMoreBetter(i))
+            {
+                string manifest = Path.Combine(path, "MANIFEST.json");
+                list.Add(new Check(Localization.T("check.shaders.title"), Present(manifest), manifest));
+                return list;
+            }
             list.Add(new Check(Localization.T("check.shaders.title"),Directory.Exists(path)&&Directory.EnumerateFiles(path,"*.dxil").Any(Present),Localization.Format("check.shaders.info",path)));
             return list;
         }
@@ -134,7 +257,7 @@ namespace SixLauncher
             string root=p.Root+Path.DirectorySeparatorChar;
             using(var zip=ZipFile.OpenRead(archive))
             {
-                string[] markers=IsVodka(i)?new[]{"vodka.exe"}:IsScl(i)?new[]{"bin/scl.exe"}:new[]{"bin/larp.exe"};
+                string[] markers=IsVodka(i)?new[]{p.VodkaExecutable}:IsScl(i)?new[]{"bin/scl.exe"}:IsLarpMoreBetter(i)?new[]{"larp-launcher.exe"}:new[]{"bin/larp.exe"};
                 var matches=zip.Entries.Select(e=>e.FullName.Replace('\\','/')).Where(n=>markers.Any(m=>n==m||n.EndsWith("/"+m,StringComparison.OrdinalIgnoreCase))).ToArray();
                 if(matches.Length!=1||zip.Entries.Count>20000) throw new InvalidDataException(Localization.T("error.archiveIncompatible"));
                 string marker=markers.First(m=>matches[0]==m||matches[0].EndsWith("/"+m,StringComparison.OrdinalIgnoreCase));
@@ -169,30 +292,57 @@ namespace SixLauncher
                 }
             }
             p=Get(i,id);
-            if(IsVodka(i)) SupplyRuntimes(Get(i,""),p);
+            if(IsVodka(i)) SupplyRuntimes(i,id);
             var errors=Inspect(i,p,null,false).Skip(1).Where(c=>!c.Ok).Select(c=>c.Info).ToList();
             if(errors.Count>0) throw new InvalidDataException(Localization.Format("error.versionNotActivated",String.Join("\n",errors),p.Root));
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(p.Root),"installed.txt"),Path.GetFileName(archive));
             return id;
         }
 
-        private static void SupplyRuntimes(LarpPackage original,LarpPackage target)
+        private void SupplyRuntimes(int engine,string id)
         {
+            var target=Get(engine,id);
+            var original=Get(engine,"");
             var script=Path.Combine(target.Root,Path.Combine("scripts","get-runtimes.ps1"));
             string manifest=File.Exists(script)?File.ReadAllText(script):"";
-            foreach(var file in new[]{Path.Combine("D3D12","D3D12Core.dll"),"SDL3.dll",Path.Combine("fsr","amd_fidelityfx_loader_dx12.dll"),
-                Path.Combine("fsr","amd_fidelityfx_upscaler_dx12.dll"),Path.Combine("fsr","amd_fidelityfx_framegeneration_dx12.dll")})
+            if(manifest.Length>0)
             {
-                string src=Path.Combine(original.Root,file),dst=Path.Combine(target.Root,file);
-                if(!File.Exists(src)||File.Exists(dst)) continue;
-                using(var hash=SHA256.Create())
-                using(var stream=File.OpenRead(src))
+                var candidates=new List<string>();
+                AddRuntimeCandidate(candidates,original.Root,target.Root);
+                foreach(string previous in Installed(engine))
                 {
-                    string digest=BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","");
-                    if(manifest.IndexOf("'"+Path.GetFileName(file)+"' '"+digest+"'",StringComparison.OrdinalIgnoreCase)<0) continue;
+                    if(previous.Length==0) continue;
+                    AddRuntimeCandidate(candidates,Get(engine,previous).Root,target.Root);
                 }
-                Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                File.Copy(src,dst);
+                foreach(var file in new[]{Path.Combine("D3D12","D3D12Core.dll"),"SDL3.dll",Path.Combine("fsr","amd_fidelityfx_loader_dx12.dll"),
+                    Path.Combine("fsr","amd_fidelityfx_upscaler_dx12.dll"),Path.Combine("fsr","amd_fidelityfx_framegeneration_dx12.dll")})
+                {
+                    string dst=Path.Combine(target.Root,file);
+                    if(File.Exists(dst)) continue;
+                    foreach(string candidate in candidates)
+                    {
+                        string src=Path.Combine(candidate,file);
+                        if(!File.Exists(src)) continue;
+                        string digest;
+                        try
+                        {
+                            using(var hash=SHA256.Create())
+                            using(var stream=File.OpenRead(src))
+                                digest=BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","");
+                        }
+                        catch(IOException) { continue; }
+                        catch(UnauthorizedAccessException) { continue; }
+                        if(manifest.IndexOf("'"+Path.GetFileName(file)+"' '"+digest+"'",StringComparison.OrdinalIgnoreCase)<0) continue;
+                        try
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                            File.Copy(src,dst);
+                        }
+                        catch(IOException) { continue; }
+                        catch(UnauthorizedAccessException) { continue; }
+                        break;
+                    }
+                }
             }
             string shaders=Path.Combine(original.Root,"shader-replace"),dest=Path.Combine(target.Root,"shader-replace");
             if(!Directory.Exists(dest)&&Directory.Exists(shaders))
@@ -201,6 +351,20 @@ namespace SixLauncher
                 foreach(string src in Directory.GetFiles(shaders))
                     if(new[]{".dxil",".views",".interface"}.Contains(Path.GetExtension(src))) File.Copy(src,Path.Combine(dest,Path.GetFileName(src)));
             }
+        }
+
+        private static void AddRuntimeCandidate(ICollection<string> candidates,string root,string excluded)
+        {
+            try
+            {
+                string full=Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+                string skip=Path.GetFullPath(excluded).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+                if(!Directory.Exists(full)||String.Equals(full,skip,StringComparison.OrdinalIgnoreCase)) return;
+                if(candidates.Any(item=>String.Equals(item,full,StringComparison.OrdinalIgnoreCase))) return;
+                candidates.Add(full);
+            }
+            catch(ArgumentException) { }
+            catch(NotSupportedException) { }
         }
     }
 }

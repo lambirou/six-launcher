@@ -90,7 +90,7 @@ namespace SixLauncher
             var v=target.Values;
             bool low=mode==1||mode==0&&card.Profile=="s";
             v["profile"]=low?"s":"x";v["rate"]=mode==2?"30":"60";
-            if(package.IsLarpCity)return;
+            if(package.IsLarpCity || package.IsLarpMoreBetter)return;
             var res=MenuSettings.Display.First(s=>s.Key=="resolution").Choices;
             v["resolution"]=res.Any(c=>c.Key==screen)?screen:"1920x1080";
             v["upscaler"]=package.IsVodka?"fsr":card.Upscaler;
@@ -158,6 +158,7 @@ namespace SixLauncher
         }
         private void ApplyProfile()
         {
+            if (package.IsLarpMoreBetter) return;
             var data=package.Read();
             var changes=new Dictionary<string,string>();
             foreach(var s in Sections().SelectMany(section=>section.Settings))
@@ -182,6 +183,7 @@ namespace SixLauncher
         }
         private void Apply()
         {
+            if (package.IsLarpMoreBetter) { Go(SettingsPage); return; }
             EnsureClosed();Inspect();
             if(!checks.All(c=>c.Ok)){Go(DiagnosticsPage);Note(Localization.T("note.checkIssues"));return;}
             store.Save();ApplyProfile();Note(Localization.T("note.settingsApplied"));

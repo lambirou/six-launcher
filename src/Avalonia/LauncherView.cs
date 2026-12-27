@@ -60,6 +60,8 @@ internal sealed partial class Launcher
         View = new Window
         {
             Title = "SixLauncher", Width = 1320, Height = 743, MinWidth = 340, MinHeight = 480,
+            WindowDecorations = WindowDecorations.Full, ExtendClientAreaToDecorationsHint = false,
+            CanResize = true, CanMinimize = true, CanMaximize = true,
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
             Background = Background, Foreground = Brushes.White, FontSize = 16
         };
@@ -404,10 +406,6 @@ internal sealed partial class Launcher
         compactNavigation.ItemsSource = pageNames;
         compactNavigation.SelectedIndex = page;
         updatingNavigation = false;
-        if (minimizeButton != null) Describe(minimizeButton, Localization.T("window.minimize"));
-        if (maximizeButton != null) Describe(maximizeButton, View.WindowState == WindowState.Maximized
-            ? Localization.T("window.restore") : Localization.T("window.maximize"));
-        if (closeButton != null) Describe(closeButton, Localization.T("window.close"));
         ApplyDirectionLayout();
     }
 
