@@ -398,7 +398,7 @@ internal sealed partial class Launcher
             ["neural_rendering_skin_detail"] = "75%", ["neural_rendering_auto_mask"] = "off",
             ["neural_rendering_preset"] = "B"
         });
-        string settingsPath = Path.Combine(rc.Root, @"data\7952987A\settings.ini");
+        string settingsPath = Path.Combine(rc.Root, "data", "7952987A", "settings.ini");
         string settingsText = File.ReadAllText(settingsPath);
         Require(settingsText.Contains("[picture]") &&
             settingsText.IndexOf("[picture]", StringComparison.Ordinal) < settingsText.IndexOf("frame_pacing = off", StringComparison.Ordinal),
